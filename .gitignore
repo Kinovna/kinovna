@@ -14,3 +14,6 @@ scripts/ssh-tunnel.bat
 # built web UI (the server embeds it; build-desktop for the desktop app)
 web/build/
 web/build-desktop/
+# local maintenance scripts (database credentials, production data) are never committed
+scripts/*.sql
+scripts/*.cjs
