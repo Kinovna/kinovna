@@ -1,0 +1,18 @@
+{
+	"name": "@kinovna/player",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./src/index.ts",
+			"default": "./src/index.ts"
+		}
+	},
+	"dependencies": {
+		"@kinovna/core": "workspace:*",
+		"movi-player": "0.4.1",
+		"hls.js": "^1.7.4",
+		"@tauri-apps/api": "^2.12.4"
+	}
+}

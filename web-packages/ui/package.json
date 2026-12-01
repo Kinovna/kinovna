@@ -1,0 +1,26 @@
+{
+	"name": "@kinovna/ui",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"svelte": "./src/index.ts",
+	"exports": {
+		".": {
+			"svelte": "./src/index.ts",
+			"default": "./src/index.ts"
+		},
+		"./icons": {
+			"default": "./src/icons.ts"
+		},
+		"./pin": {
+			"default": "./src/pin.svelte.ts"
+		}
+	},
+	"dependencies": {
+		"@kinovna/core": "workspace:*",
+		"@lucide/svelte": "latest"
+	},
+	"peerDependencies": {
+		"svelte": "^5.57.0"
+	}
+}

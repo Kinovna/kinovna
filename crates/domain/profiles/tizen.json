@@ -1,0 +1,18 @@
+{
+  "player": "avplay",
+  "delivery": { "direct": true, "hls": true },
+  "containers": ["mkv", "mp4", "ts"],
+  "video": [
+    { "codec": "hevc", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hdr10plus", "hlg"], "dv_profiles": [] },
+    { "codec": "h264", "max_width": 3840, "max_height": 2160, "max_bit_depth": 8, "hdr": [] },
+    { "codec": "av1", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10"] }
+  ],
+  "audio": [
+    { "codec": "eac3", "max_channels": 8 },
+    { "codec": "ac3", "max_channels": 6 },
+    { "codec": "aac", "max_channels": 6 }
+  ],
+  "audio_passthrough": [],
+  "subtitles": { "render_text": ["webvtt", "srt"], "render_image": [], "embedded": false },
+  "max_bitrate": null
+}

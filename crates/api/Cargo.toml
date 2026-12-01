@@ -1,0 +1,61 @@
+[package]
+name = "kinovna-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+unicode-normalization = "0.1"
+base64.workspace = true
+kinovna-plugin-sdk.workspace = true
+kinovna-plugins.workspace = true
+chrono.workspace = true
+cron.workspace = true
+kinovna-db.workspace = true
+kinovna-domain.workspace = true
+kinovna-extensions.workspace = true
+kinovna-media.workspace = true
+
+arc-swap.workspace = true
+axum.workspace = true
+notify.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+fs4.workspace = true
+image.workspace = true
+percent-encoding.workspace = true
+webp.workspace = true
+xxhash-rust.workspace = true
+futures-util.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+utoipa-scalar.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+kinovna-builtin-parser.workspace = true
+kinovna-builtin-sources.workspace = true
+kinovna-builtin-tmdb.workspace = true
+kinovna-builtin-transforms.workspace = true
+
+encoding_rs.workspace = true
+http-body-util.workspace = true
+reqwest.workspace = true
+time.workspace = true
+tower.workspace = true
+wiremock.workspace = true

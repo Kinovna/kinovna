@@ -1,0 +1,16 @@
+{
+	"name": "@kinovna/desktop",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./src/index.ts",
+			"default": "./src/index.ts"
+		}
+	},
+	"dependencies": {
+		"@kinovna/core": "workspace:*",
+		"@tauri-apps/api": "^2.12.4"
+	}
+}

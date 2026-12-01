@@ -1,0 +1,88 @@
+{
+  "file_name": "Duna.2021.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1.mkv",
+  "ffprobe": {
+    "streams": [
+      {
+        "index": 0, "codec_name": "hevc", "profile": "Main 10", "codec_type": "video",
+        "width": 3840, "height": 2160, "pix_fmt": "yuv420p10le", "level": 153,
+        "color_range": "tv", "color_space": "bt2020nc", "color_transfer": "smpte2084", "color_primaries": "bt2020",
+        "field_order": "progressive", "r_frame_rate": "24000/1001", "avg_frame_rate": "24000/1001",
+        "side_data_list": [
+          { "side_data_type": "DOVI configuration record", "dv_version_major": 1, "dv_version_minor": 0,
+            "dv_profile": 7, "dv_level": 6, "rpu_present_flag": 1, "el_present_flag": 1, "bl_present_flag": 1,
+            "dv_bl_signal_compatibility_id": 6 }
+        ],
+        "disposition": { "default": 1, "forced": 0, "hearing_impaired": 0, "comment": 0, "attached_pic": 0 },
+        "tags": { "BPS": "58123456", "DURATION": "02:35:31.152000000" }
+      },
+      {
+        "index": 1, "codec_name": "truehd", "codec_type": "audio", "sample_rate": "48000", "channels": 8,
+        "channel_layout": "7.1", "bits_per_raw_sample": 24,
+        "disposition": { "default": 1, "forced": 0, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "eng", "title": "TrueHD Atmos 7.1", "BPS": "4523000" }
+      },
+      {
+        "index": 2, "codec_name": "dts", "profile": "DTS-HD MA", "codec_type": "audio", "sample_rate": "48000",
+        "channels": 6, "channel_layout": "5.1(side)", "bits_per_raw_sample": 24,
+        "disposition": { "default": 0, "forced": 0, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "cze", "title": "Český dabing" }
+      },
+      {
+        "index": 3, "codec_name": "ac3", "codec_type": "audio", "sample_rate": "48000", "channels": 2,
+        "channel_layout": "stereo", "bit_rate": "224000",
+        "disposition": { "default": 0, "forced": 0, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "eng", "title": "Director's Commentary" }
+      },
+      {
+        "index": 4, "codec_name": "hdmv_pgs_subtitle", "codec_type": "subtitle",
+        "disposition": { "default": 0, "forced": 0, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "eng", "NUMBER_OF_FRAMES": "3104" }
+      },
+      {
+        "index": 5, "codec_name": "hdmv_pgs_subtitle", "codec_type": "subtitle",
+        "disposition": { "default": 0, "forced": 0, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "eng", "NUMBER_OF_FRAMES": "84" }
+      },
+      {
+        "index": 6, "codec_name": "hdmv_pgs_subtitle", "codec_type": "subtitle",
+        "disposition": { "default": 1, "forced": 1, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "cze", "title": "Forced" }
+      },
+      {
+        "index": 7, "codec_name": "subrip", "codec_type": "subtitle",
+        "disposition": { "default": 0, "forced": 0, "hearing_impaired": 0, "comment": 0 },
+        "tags": { "language": "eng", "title": "English SDH" }
+      },
+      {
+        "index": 8, "codec_name": "ttf", "codec_type": "attachment",
+        "tags": { "filename": "font.ttf", "mimetype": "font/ttf" }
+      }
+    ],
+    "chapters": [ { "id": 0, "start_time": "0.000000" }, { "id": 1, "start_time": "600.000000" } ],
+    "format": { "format_name": "matroska,webm", "duration": "9331.152000", "bit_rate": "68123456", "size": "79457896234" }
+  },
+  "mediainfo": {
+    "media": { "track": [
+      { "@type": "General", "Format": "Matroska" },
+      { "@type": "Video", "StreamOrder": "0", "ID": "1", "Format": "HEVC", "Format_Profile": "Main 10", "Format_Level": "5.1",
+        "HDR_Format": "Dolby Vision / SMPTE ST 2086", "HDR_Format_Version": "1.0 / ",
+        "HDR_Format_Profile": "dvhe.07 / ", "HDR_Format_Level": "06 / ", "HDR_Format_Settings": "BL+EL+RPU / ",
+        "HDR_Format_Compatibility": "Blu-ray / HDR10", "BitRate": "58123456", "BitDepth": "10",
+        "ChromaSubsampling": "4:2:0", "ScanType": "Progressive", "FrameRate_Mode": "CFR",
+        "MasteringDisplay_ColorPrimaries": "Display P3", "MasteringDisplay_Luminance": "min: 0.0001 cd/m2, max: 1000 cd/m2",
+        "MaxCLL": "1214 cd/m2", "MaxFALL": "331 cd/m2", "Default": "Yes", "Forced": "No" },
+      { "@type": "Audio", "StreamOrder": "1", "ID": "2", "Format": "MLP FBA", "Format_Commercial_IfAny": "Dolby TrueHD with Dolby Atmos",
+        "Format_AdditionalFeatures": "16-ch", "BitRate": "4523000", "Channels": "8", "Language": "en", "Title": "TrueHD Atmos 7.1",
+        "Default": "Yes", "Forced": "No" },
+      { "@type": "Audio", "StreamOrder": "2", "ID": "3", "Format": "DTS", "Format_Commercial_IfAny": "DTS-HD Master Audio",
+        "Format_Profile": "MA / Core", "Format_AdditionalFeatures": "XLL", "BitRate": "3512000", "Channels": "6", "Language": "cs",
+        "Default": "No", "Forced": "No" },
+      { "@type": "Audio", "StreamOrder": "3", "ID": "4", "Format": "AC-3", "Format_Commercial_IfAny": "Dolby Digital",
+        "BitRate": "224000", "Channels": "2", "Language": "en", "Default": "No", "Forced": "No" },
+      { "@type": "Text", "StreamOrder": "4", "ID": "5", "Format": "PGS", "ElementCount": "3104", "Language": "en", "Default": "No", "Forced": "No" },
+      { "@type": "Text", "StreamOrder": "5", "ID": "6", "Format": "PGS", "ElementCount": "84", "Language": "en", "Default": "No", "Forced": "No" },
+      { "@type": "Text", "StreamOrder": "6", "ID": "7", "Format": "PGS", "ElementCount": "41", "Language": "cs", "Title": "Forced", "Default": "Yes", "Forced": "Yes" },
+      { "@type": "Text", "StreamOrder": "7", "ID": "8", "Format": "UTF-8", "ElementCount": "2950", "Language": "en", "Title": "English SDH", "Default": "No", "Forced": "No" }
+    ] }
+  }
+}

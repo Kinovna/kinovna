@@ -1,0 +1,6 @@
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.ps1 text eol=crlf
+# Migrations: the sqlx checksum is computed from the file content, so line endings must be identical everywhere
+migrations/*.sql text eol=lf

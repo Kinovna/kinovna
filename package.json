@@ -1,0 +1,11 @@
+{
+	"name": "kinovna-server",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"gen:api": "pnpm --filter @kinovna/api-client gen",
+		"dev": "pnpm --filter web dev",
+		"build": "pnpm --filter web build",
+		"check": "pnpm -r check"
+	}
+}

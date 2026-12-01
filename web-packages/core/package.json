@@ -1,0 +1,15 @@
+{
+	"name": "@kinovna/core",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@kinovna/api-client": "workspace:*"
+	},
+	"peerDependencies": {
+		"svelte": "^5.57.0"
+	}
+}

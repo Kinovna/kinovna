@@ -1,0 +1,16 @@
+target/
+.env
+*.local.toml
+data/
+*.log
+tests/media/
+node_modules/
+.svelte-kit/
+scripts/ssh-tunnel.bat
+
+# built plugin packages
+/dist/
+
+# built web UI (the server embeds it; build-desktop for the desktop app)
+web/build/
+web/build-desktop/

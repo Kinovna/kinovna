@@ -1,0 +1,40 @@
+{
+	"name": "web",
+	"private": true,
+	"version": "0.0.1",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"build:desktop": "vite build --mode desktop",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-static": "latest",
+		"@sveltejs/kit": "^3.0.0",
+		"@sveltejs/vite-plugin-svelte": "^7.2.0",
+		"@tailwindcss/vite": "latest",
+		"@types/node": "^26.6.6",
+		"svelte": "^5.57.2",
+		"svelte-check": "^4.6.0",
+		"tailwindcss": "latest",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.0"
+	},
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
+	"dependencies": {
+		"@kinovna/api-client": "workspace:*",
+		"@kinovna/core": "workspace:*",
+		"@kinovna/desktop": "workspace:*",
+		"@kinovna/player": "workspace:*",
+		"@kinovna/plugin-ui": "github:Kinovna/kinovna-sdk#master&path:js/plugin-ui",
+		"@kinovna/ui": "workspace:*",
+		"@lucide/svelte": "latest"
+	}
+}

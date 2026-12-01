@@ -1,0 +1,30 @@
+[package]
+name = "kinovna-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kinovna-domain.workspace = true
+kinovna-extensions.workspace = true
+
+bytes.workspace = true
+encoding_rs.workspace = true
+futures-util.workspace = true
+lru.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+kinovna-builtin-transforms.workspace = true
+
+tempfile.workspace = true

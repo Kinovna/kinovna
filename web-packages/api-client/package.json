@@ -1,0 +1,19 @@
+{
+	"name": "@kinovna/api-client",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"gen": "openapi-typescript ../../openapi/openapi.json -o src/schema.d.ts"
+	},
+	"dependencies": {
+		"openapi-fetch": "latest"
+	},
+	"devDependencies": {
+		"openapi-typescript": "latest",
+		"typescript": "^6.0.3"
+	}
+}

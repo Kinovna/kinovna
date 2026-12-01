@@ -1,0 +1,20 @@
+{
+  "player": "webos-video",
+  "delivery": { "direct": true, "hls": true },
+  "containers": ["mkv", "mp4", "m4v", "ts", "m2ts"],
+  "video": [
+    { "codec": "hevc", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hlg"], "dv_profiles": [5, 8] },
+    { "codec": "h264", "max_width": 3840, "max_height": 2160, "max_bit_depth": 8, "hdr": [] },
+    { "codec": "av1", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hlg"] },
+    { "codec": "vp9", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hlg"] }
+  ],
+  "audio": [
+    { "codec": "eac3", "max_channels": 8 },
+    { "codec": "ac3", "max_channels": 6 },
+    { "codec": "aac", "max_channels": 6 },
+    { "codec": "mp3", "max_channels": 2 }
+  ],
+  "audio_passthrough": ["eac3", "ac3"],
+  "subtitles": { "render_text": ["webvtt", "srt"], "render_image": [], "embedded": false },
+  "max_bitrate": null
+}

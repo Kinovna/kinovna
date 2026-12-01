@@ -1,0 +1,26 @@
+{
+  "player": "movi",
+  "delivery": { "direct": true, "hls": true },
+  "containers": ["mkv", "mp4", "m4v", "mov", "webm", "ts", "m2ts"],
+  "video": [
+    { "codec": "hevc", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hdr10plus", "hlg"], "dv_profiles": [] },
+    { "codec": "h264", "max_width": 3840, "max_height": 2160, "max_bit_depth": 8, "hdr": [] },
+    { "codec": "av1", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hlg"] },
+    { "codec": "vp9", "max_width": 3840, "max_height": 2160, "max_bit_depth": 10, "hdr": ["hdr10", "hlg"] }
+  ],
+  "audio": [
+    { "codec": "aac", "max_channels": 8 },
+    { "codec": "mp3", "max_channels": 2 },
+    { "codec": "opus", "max_channels": 8 },
+    { "codec": "vorbis", "max_channels": 8 },
+    { "codec": "flac", "max_channels": 8 },
+    { "codec": "ac3", "max_channels": 6 },
+    { "codec": "eac3", "max_channels": 8 },
+    { "codec": "dts", "max_channels": 8 },
+    { "codec": "truehd", "max_channels": 8 },
+    { "codec": "pcm", "max_channels": 8 }
+  ],
+  "audio_passthrough": [],
+  "subtitles": { "render_text": ["webvtt"], "render_image": ["pgs"], "embedded": true },
+  "max_bitrate": null
+}

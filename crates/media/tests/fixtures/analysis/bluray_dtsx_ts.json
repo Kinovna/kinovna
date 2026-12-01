@@ -1,0 +1,47 @@
+{
+  "file_name": "00001.m2ts",
+  "ffprobe": {
+    "streams": [
+      {
+        "index": 0, "codec_name": "h264", "profile": "High", "codec_type": "video",
+        "width": 1920, "height": 1080, "pix_fmt": "yuv420p", "level": 41, "bits_per_raw_sample": "8",
+        "color_primaries": "bt709", "color_transfer": "bt709", "color_space": "bt709",
+        "field_order": "progressive", "avg_frame_rate": "24000/1001",
+        "disposition": { "default": 0, "forced": 0 }
+      },
+      {
+        "index": 1, "codec_name": "dts", "profile": "DTS-HD MA + DTS:X", "codec_type": "audio",
+        "sample_rate": "48000", "channels": 8, "channel_layout": "7.1",
+        "disposition": { "default": 0, "forced": 0 },
+        "tags": { "language": "eng" }
+      },
+      {
+        "index": 2, "codec_name": "dts", "profile": "DTS-HD HRA", "codec_type": "audio",
+        "sample_rate": "48000", "channels": 6, "channel_layout": "5.1(side)",
+        "disposition": { "default": 0, "forced": 0 },
+        "tags": { "language": "slk" }
+      },
+      {
+        "index": 3, "codec_name": "hdmv_pgs_subtitle", "codec_type": "subtitle",
+        "disposition": { "default": 0, "forced": 0 },
+        "tags": { "language": "cze" }
+      },
+      { "index": 4, "codec_name": "bin_data", "codec_type": "data" }
+    ],
+    "format": { "format_name": "mpegts", "duration": "7023.100000", "bit_rate": "36000000" }
+  },
+  "mediainfo": {
+    "media": { "track": [
+      { "@type": "General", "Format": "BDAV" },
+      { "@type": "Video", "StreamOrder": "0-0", "ID": "4113", "Format": "AVC", "Format_Profile": "High", "Format_Level": "4.1",
+        "BitDepth": "8", "ScanType": "Progressive" },
+      { "@type": "Audio", "StreamOrder": "0-1", "ID": "4352", "Format": "DTS XLL X",
+        "Format_Commercial_IfAny": "DTS-HD Master Audio with DTS:X", "Format_Profile": "X / MA / Core",
+        "Format_AdditionalFeatures": "XLL X", "BitRate": "5600000", "Channels": "8", "Language": "en" },
+      { "@type": "Audio", "StreamOrder": "0-2", "ID": "4353", "Format": "DTS XBR",
+        "Format_Commercial_IfAny": "DTS-HD High Resolution Audio", "Format_Profile": "HRA / Core",
+        "BitRate": "2046000", "Channels": "6", "Language": "sk" },
+      { "@type": "Text", "StreamOrder": "0-3", "ID": "4608", "Format": "PGS", "Language": "cs" }
+    ] }
+  }
+}

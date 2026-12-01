@@ -1,0 +1,21 @@
+[Unit]
+Description=Kinovna media server
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=kinovna
+Group=kinovna
+EnvironmentFile=/etc/kinovna/env
+ExecStart=/usr/local/bin/kinovna
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=30
+StateDirectory=kinovna
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/kinovna
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,31 @@
+{
+  "player": "mpv",
+  "delivery": { "direct": true, "hls": true },
+  "containers": ["mkv", "mp4", "m4v", "mov", "webm", "ts", "m2ts", "avi", "mpg", "wmv"],
+  "video": [
+    { "codec": "hevc", "max_width": 7680, "max_height": 4320, "max_bit_depth": 12, "hdr": ["hdr10", "hdr10plus", "hlg"], "dv_profiles": [5, 7, 8] },
+    { "codec": "h264", "max_width": 7680, "max_height": 4320, "max_bit_depth": 10, "hdr": [] },
+    { "codec": "av1", "max_width": 7680, "max_height": 4320, "max_bit_depth": 12, "hdr": ["hdr10", "hdr10plus", "hlg"], "dv_profiles": [10] },
+    { "codec": "vp9", "max_width": 7680, "max_height": 4320, "max_bit_depth": 12, "hdr": ["hdr10", "hlg"] },
+    { "codec": "mpeg2video", "max_width": 1920, "max_height": 1080, "max_bit_depth": 8, "hdr": [] },
+    { "codec": "mpeg4", "max_width": 1920, "max_height": 1080, "max_bit_depth": 8, "hdr": [] },
+    { "codec": "vc1", "max_width": 1920, "max_height": 1080, "max_bit_depth": 8, "hdr": [] }
+  ],
+  "audio": [
+    { "codec": "aac", "max_channels": 8 },
+    { "codec": "mp3", "max_channels": 2 },
+    { "codec": "mp2", "max_channels": 2 },
+    { "codec": "opus", "max_channels": 8 },
+    { "codec": "vorbis", "max_channels": 8 },
+    { "codec": "flac", "max_channels": 8 },
+    { "codec": "alac", "max_channels": 8 },
+    { "codec": "ac3", "max_channels": 6 },
+    { "codec": "eac3", "max_channels": 8 },
+    { "codec": "dts", "max_channels": 8 },
+    { "codec": "truehd", "max_channels": 8 },
+    { "codec": "pcm", "max_channels": 8 }
+  ],
+  "audio_passthrough": [],
+  "subtitles": { "render_text": ["webvtt", "srt", "ass"], "render_image": ["pgs", "dvb", "vobsub"], "embedded": true },
+  "max_bitrate": null
+}
