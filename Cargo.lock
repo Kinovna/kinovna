@@ -1766,7 +1766,7 @@ dependencies = [
 [[package]]
 name = "kinovna-extensions"
 version = "0.1.0"
-source = "git+https://github.com/Kinovna/kinovna-sdk?branch=master#680c96e98012f72bd40bb38a9cd27f219dae2c31"
+source = "git+https://github.com/Kinovna/kinovna-sdk?branch=master#6b41d56eb350b810d8f0a6697278b1185e541de5"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -1814,7 +1814,7 @@ version = "0.1.0"
 [[package]]
 name = "kinovna-plugin-package"
 version = "0.1.0"
-source = "git+https://github.com/Kinovna/kinovna-sdk?branch=master#680c96e98012f72bd40bb38a9cd27f219dae2c31"
+source = "git+https://github.com/Kinovna/kinovna-sdk?branch=master#6b41d56eb350b810d8f0a6697278b1185e541de5"
 dependencies = [
  "anyhow",
  "hex",
@@ -1832,7 +1832,7 @@ dependencies = [
 [[package]]
 name = "kinovna-plugin-sdk"
 version = "0.1.0"
-source = "git+https://github.com/Kinovna/kinovna-sdk?branch=master#680c96e98012f72bd40bb38a9cd27f219dae2c31"
+source = "git+https://github.com/Kinovna/kinovna-sdk?branch=master#6b41d56eb350b810d8f0a6697278b1185e541de5"
 dependencies = [
  "base64 0.23.1",
  "kinovna-extensions",
