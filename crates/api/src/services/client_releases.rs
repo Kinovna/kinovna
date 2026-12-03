@@ -88,15 +88,26 @@ fn asset_platform(name: &str) -> Option<Platform> {
     )
 }
 
+/// Whether the file belongs to exactly this version (`-0.1.28.apk`, `-0.1.28-windows-...`, not `-0.1.2` or `-dev-abc`).
+fn is_version_asset(name: &str, version: &str) -> bool {
+    let tag = format!("-{version}");
+    name.match_indices(&tag).any(|(i, _)| {
+        let rest = &name[i + tag.len()..];
+        rest.starts_with('-') || rest.strip_prefix('.').is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()))
+    })
+}
+
 impl From<GithubRelease> for ClientRelease {
     fn from(r: GithubRelease) -> Self {
+        let version = r.tag_name.trim_start_matches('v').to_owned();
         Self {
-            version: r.tag_name.trim_start_matches('v').to_owned(),
+            version: version.clone(),
             published_at: r.published_at,
             page_url: r.html_url,
             assets: r
                 .assets
                 .into_iter()
+                .filter(|a| is_version_asset(&a.name, &version))
                 .filter_map(|a| {
                     Some(ClientAsset {
                         platform: asset_platform(&a.name)?,
@@ -175,6 +186,15 @@ pub async fn latest(state: &AppState) -> Option<ClientRelease> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_only_assets_of_the_version() {
+        assert!(is_version_asset("kinovna-tizen-0.1.28.wgt", "0.1.28"));
+        assert!(is_version_asset("kinovna-desktop-0.1.28-linux-amd64.deb", "0.1.28"));
+        assert!(!is_version_asset("kinovna-tizen-0.1.25.wgt", "0.1.28"));
+        assert!(!is_version_asset("kinovna-tizen-dev-509f33d.wgt", "0.1.28"));
+        assert!(!is_version_asset("kinovna-tizen-0.1.281.wgt", "0.1.28"));
+    }
 
     #[test]
     fn recognises_release_assets() {

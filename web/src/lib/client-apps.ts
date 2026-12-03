@@ -34,11 +34,16 @@ export async function latestRelease(): Promise<Release> {
 	});
 	if (!response.ok) throw new Error(`GitHub ${response.status}`);
 	const release = (await response.json()) as GithubRelease;
+	const version = release.tag_name.replace(/^v/, '');
+	// The release may also contain files of older versions or dev builds: keep only this version's.
+	const own = (file: string) => file.split(`-${version}`).slice(1).some((rest) => /^(-|\.(?!\d))/.test(rest));
 	return {
-		version: release.tag_name.replace(/^v/, ''),
+		version,
 		publishedAt: release.published_at,
 		pageUrl: release.html_url,
-		assets: release.assets.map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url }))
+		assets: release.assets
+			.filter((a) => own(a.name))
+			.map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url }))
 	};
 }
 
