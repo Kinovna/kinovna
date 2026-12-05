@@ -5,7 +5,7 @@ export { SubtitleStyleStore, DEFAULT_SUBTITLE_LOOK, type SubtitleStyleSetting } 
 export { Session, localTokenStore, type User, type Platform } from './session.svelte';
 export { LIBRARY_STAFF, PERMISSIONS, SEES_ALL_EVENTS, type Permission } from './permissions';
 export { formatBytes, formatClock, formatDuration, formatRuntime, formatRating, formatDateTime, formatDate, deviceName, deviceInfo } from './format';
-export { desktopShell, isDesktop, isDesktopShellPage, devicePlatform, appVersion, canSelfUpdate, type DesktopShell } from './platform';
+export { desktopShell, isDesktop, isDesktopShellPage, devicePlatform, appVersion, canSelfUpdate, storeManaged, type DesktopShell } from './platform';
 export { ApiError, unwrap, type Schemas } from '@kinovna/api-client';
 export {
 	AGE_LIMITS,

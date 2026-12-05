@@ -18,6 +18,8 @@ export interface DesktopShell {
 	 * apps before 0.1.25 and in installs the app cannot replace (Flatpak, a copied binary).
 	 */
 	updater?: boolean;
+	/** Installed from an app store (Microsoft Store): the store updates the app (desktop 0.1.29+). */
+	store?: boolean;
 }
 
 declare global {
@@ -54,6 +56,11 @@ export function devicePlatform(): Schemas['Platform'] {
 /** Can the desktop app install an update itself (otherwise only a download link)? */
 export function canSelfUpdate(): boolean {
 	return desktopShell()?.updater === true;
+}
+
+/** The app is updated by an app store: no update banner or download links. */
+export function storeManaged(): boolean {
+	return desktopShell()?.store === true;
 }
 
 /** Version reported with the device (desktop app only). */

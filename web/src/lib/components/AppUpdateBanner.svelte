@@ -7,6 +7,7 @@
 		devicePlatform,
 		latestClientRelease,
 		platformAssets,
+		storeManaged,
 		t,
 		type ClientRelease
 	} from '@kinovna/core';
@@ -26,8 +27,8 @@
 	/** Running in-app update (`null` = not started). */
 	let progress = $state.raw<UpdateProgress | null>(null);
 
-	// desktop app only (a browser has nothing to update)
-	if (current) latestClientRelease(session.client).then((r) => (update = availableUpdate(r, platform, current)));
+	// desktop app only (a browser has nothing to update; a Store install is updated by the Store)
+	if (current && !storeManaged()) latestClientRelease(session.client).then((r) => (update = availableUpdate(r, platform, current)));
 
 	const asset = $derived(update ? platformAssets(update, platform)[0] : undefined);
 	const percent = $derived(
