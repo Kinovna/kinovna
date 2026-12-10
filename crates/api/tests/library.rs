@@ -360,7 +360,15 @@ async fn tmdb_movie_with_local_source(pool: MySqlPool) {
     assert_eq!(del.status, StatusCode::NO_CONTENT);
     assert!(dir.join("Duna (2021)/Duna.2021.mkv").exists());
 
-    // deleting from disk too: add the version again together with subtitles next to the video
+    // deleting from disk too (only from a writable root): add the version again together with subtitles next to the video
+    let res = app
+        .put(
+            &format!("/api/v1/admin/roots/{root_id}"),
+            Some(&admin),
+            json!({ "name": "Knihovna", "writable": true }),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.raw);
     let previews = analyze(
         &app,
         &admin,
@@ -416,10 +424,24 @@ async fn tmdb_movie_with_local_source(pool: MySqlPool) {
     );
 
     // with `library.delete_files` (an administrator has everything) the video, subtitles next to it and the version disappear
+    // images and NFO named after the video go too, those of another video and the folder's poster stay
+    for name in [
+        "Duna.2021-thumb.jpg",
+        "Duna.2021.nfo",
+        "Duna.2021.2160p-thumb.jpg",
+        "poster.jpg",
+    ] {
+        std::fs::write(dir.join("Duna (2021)").join(name), b"x").unwrap();
+    }
+    std::fs::write(dir.join("Duna (2021)/Duna.2021.2160p.mkv"), b"x").unwrap();
     let del = app.call(Method::DELETE, &url, Some(&admin), None).await;
     assert_eq!(del.status, StatusCode::NO_CONTENT, "{}", del.raw);
     assert!(!dir.join("Duna (2021)/Duna.2021.mkv").exists());
     assert!(!dir.join("Duna (2021)/Duna.2021.cs.forced.srt").exists());
+    assert!(!dir.join("Duna (2021)/Duna.2021-thumb.jpg").exists());
+    assert!(!dir.join("Duna (2021)/Duna.2021.nfo").exists());
+    assert!(dir.join("Duna (2021)/Duna.2021.2160p-thumb.jpg").exists());
+    assert!(dir.join("Duna (2021)/poster.jpg").exists());
     assert_eq!(detail(&app, &admin, &id).await["versions"], json!([]));
 }
 

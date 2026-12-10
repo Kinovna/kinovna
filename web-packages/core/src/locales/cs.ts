@@ -317,7 +317,7 @@ export const cs: Dictionary = {
 			removeConfirm: 'Odebrat tuto verzi z knihovny? Soubor zůstane na disku.',
 			deleteFromDisk: 'Smazat z disku',
 			deleteFromDiskTitle: 'Smazat soubor z disku?',
-			deleteFromDiskConfirm: 'Verze se odebere z knihovny a soubor {path} na úložišti {root} se smaže z disku i s titulky a zvukem vedle něj.',
+			deleteFromDiskConfirm: 'Verze se odebere z knihovny a soubor {path} na úložišti {root} se smaže z disku i s titulky, zvukem, náhledy a NFO vedle něj.',
 			deleteFromDiskFinalTitle: 'Opravdu smazat natrvalo?',
 			deleteFromDiskFinal: 'Soubor {name} bude nenávratně smazán. Tuto akci nejde vrátit.',
 			deleteFromDiskConfirmLabel: 'Smazat natrvalo',

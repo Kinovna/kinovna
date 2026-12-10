@@ -316,7 +316,7 @@ export const en = {
 			removeConfirm: 'Remove this version from the library? The file stays on disk.',
 			deleteFromDisk: 'Delete from disk',
 			deleteFromDiskTitle: 'Delete the file from disk?',
-			deleteFromDiskConfirm: 'The version is removed from the library and the file {path} on {root} is deleted from disk, with the subtitles and audio next to it.',
+			deleteFromDiskConfirm: 'The version is removed from the library and the file {path} on {root} is deleted from disk, with the subtitles, audio, thumbnails and NFO next to it.',
 			deleteFromDiskFinalTitle: 'Delete permanently?',
 			deleteFromDiskFinal: 'The file {name} will be deleted permanently. This cannot be undone.',
 			deleteFromDiskConfirmLabel: 'Delete permanently',

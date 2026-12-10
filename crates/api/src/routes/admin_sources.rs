@@ -1372,7 +1372,8 @@ pub async fn update_file(
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct DeleteFileQuery {
-    /// Also delete the file from disk (with external tracks next to the video that no other version uses).
+    /// Also delete the file from disk (with external tracks, images and NFO next to the video that no other version
+    /// uses).
     /// Additionally requires the `library.delete_files` permission and writable storage.
     #[serde(default)]
     pub delete_from_disk: bool,
@@ -1417,7 +1418,8 @@ pub async fn delete_file(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Deletes the version's video from storage and then the external tracks next to it that no other version uses.
+/// Deletes the version's video from storage and then the external tracks, images and NFO next to it that no other
+/// version uses.
 /// A video that is no longer on disk is skipped; if deleting the video fails, nothing is deleted.
 async fn delete_from_disk(state: &AppState, file: &FileRow) -> AppResult<()> {
     use kinovna_extensions::ExtError;
@@ -1458,7 +1460,53 @@ async fn delete_from_disk(state: &AppState, file: &FileRow) -> AppResult<()> {
             }
         }
     }
+    // images and NFO named after the video (`Film-thumb.jpg`, `Film.nfo`…) that are not library tracks
+    let (dir, name) = rel.rsplit_once('/').unwrap_or(("", rel));
+    let entries = host.list(root_id, dir).await.unwrap_or_default();
+    for path in own_sidecars(&entries, name) {
+        if db_files::path_used_elsewhere(state.db(), root_id, path, file.id).await? {
+            continue;
+        }
+        if let Err(e) = host.delete(ORIGIN, root_id, path, false).await {
+            tracing::warn!(file = %file.id, sidecar = %path, error = %e, "sidecar not deleted");
+        }
+    }
     Ok(())
+}
+
+/// Files next to the video `name` named after it (`Film.nfo`, `Film-thumb.jpg`, `Film.cs.srt`). A file that
+/// matches another video in the folder with a longer name (`Film.2160p.mkv` → `Film.2160p-thumb.jpg`)
+/// belongs to that one.
+fn own_sidecars<'a>(
+    entries: &'a [kinovna_extensions::files::FileEntry],
+    name: &str,
+) -> Vec<&'a str> {
+    use crate::services::scan::is_video;
+
+    fn stem(name: &str) -> &str {
+        name.rsplit_once('.').map_or(name, |(s, _)| s)
+    }
+    fn belongs(file: &str, stem: &str) -> bool {
+        file.len() > stem.len()
+            && file.starts_with(stem)
+            && file[stem.len()..].starts_with(['.', '-'])
+    }
+    let own = stem(name);
+    entries
+        .iter()
+        .filter(|e| !e.dir && e.name != name && !is_video(&e.name) && belongs(&e.name, own))
+        .filter(|e| {
+            !entries.iter().any(|v| {
+                let other = stem(&v.name);
+                !v.dir
+                    && v.name != name
+                    && is_video(&v.name)
+                    && other.len() >= own.len()
+                    && belongs(&e.name, other)
+            })
+        })
+        .map(|e| e.path.as_str())
+        .collect()
 }
 
 /// Re-reads the source and analyzes it; saves new tracks (manual edits stay) and the summary.
@@ -1866,4 +1914,48 @@ pub async fn patch_stream(
         },
     );
     Ok(Json(version(&state, file_id).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use kinovna_extensions::files::FileEntry;
+
+    use super::own_sidecars;
+
+    fn entry(name: &str) -> FileEntry {
+        FileEntry {
+            name: name.into(),
+            path: format!("Duna/{name}"),
+            dir: false,
+            size: None,
+            modified: None,
+            library: None,
+        }
+    }
+
+    #[test]
+    fn sidecars_of_the_deleted_video_only() {
+        let entries: Vec<_> = [
+            "Duna.mkv",
+            "Duna-thumb.jpg",
+            "Duna.nfo",
+            "Duna.cs.srt",
+            "Duna.2160p.mkv",
+            "Duna.2160p-thumb.jpg",
+            "Duna.2160p.nfo",
+            "poster.jpg",
+            "Dunaj.nfo",
+        ]
+        .iter()
+        .map(|n| entry(n))
+        .collect();
+        assert_eq!(
+            own_sidecars(&entries, "Duna.mkv"),
+            ["Duna/Duna-thumb.jpg", "Duna/Duna.nfo", "Duna/Duna.cs.srt"]
+        );
+        assert_eq!(
+            own_sidecars(&entries, "Duna.2160p.mkv"),
+            ["Duna/Duna.2160p-thumb.jpg", "Duna/Duna.2160p.nfo"]
+        );
+    }
 }

@@ -234,7 +234,7 @@
           {
             "name": "delete_from_disk",
             "in": "query",
-            "description": "Also delete the file from disk (with external tracks next to the video that no other version uses).\nAdditionally requires the `library.delete_files` permission and writable storage.",
+            "description": "Also delete the file from disk (with external tracks, images and NFO next to the video that no other version\nuses).\nAdditionally requires the `library.delete_files` permission and writable storage.",
             "required": false,
             "schema": {
               "type": "boolean"

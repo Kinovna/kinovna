@@ -316,7 +316,7 @@ export const sk: Dictionary = {
 			removeConfirm: 'Odobrať túto verziu z knižnice? Súbor zostane na disku.',
 			deleteFromDisk: 'Zmazať z disku',
 			deleteFromDiskTitle: 'Zmazať súbor z disku?',
-			deleteFromDiskConfirm: 'Verzia sa odoberie z knižnice a súbor {path} na úložisku {root} sa zmaže z disku aj s titulkami a zvukom vedľa neho.',
+			deleteFromDiskConfirm: 'Verzia sa odoberie z knižnice a súbor {path} na úložisku {root} sa zmaže z disku aj s titulkami, zvukom, náhľadmi a NFO vedľa neho.',
 			deleteFromDiskFinalTitle: 'Naozaj zmazať natrvalo?',
 			deleteFromDiskFinal: 'Súbor {name} bude nenávratne zmazaný. Túto akciu nie je možné vrátiť.',
 			deleteFromDiskConfirmLabel: 'Zmazať natrvalo',

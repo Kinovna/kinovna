@@ -5297,7 +5297,8 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Also delete the file from disk (with external tracks next to the video that no other version uses).
+                 * @description Also delete the file from disk (with external tracks, images and NFO next to the video that no other version
+                 *     uses).
                  *     Additionally requires the `library.delete_files` permission and writable storage.
                  */
                 delete_from_disk?: boolean;
