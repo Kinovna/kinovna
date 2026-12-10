@@ -4173,6 +4173,8 @@ export interface components {
              * @enum {string}
              */
             status: "pending";
+            /** @description The registered name (sign-in after approval). */
+            username: string;
         };
         /** @enum {string} */
         RegisterPendingStatus: "pending";

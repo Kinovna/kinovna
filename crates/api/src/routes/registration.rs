@@ -131,6 +131,8 @@ pub enum RegisterActiveStatus {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct RegisterPending {
     pub status: RegisterPendingStatus,
+    /// The registered name (sign-in after approval).
+    pub username: String,
 }
 
 /// The account is active: tokens for the device (signed in right away).
@@ -247,6 +249,7 @@ pub async fn register(
     let response = if pending {
         RegisterResponse::Pending(RegisterPending {
             status: RegisterPendingStatus::Pending,
+            username: username.clone(),
         })
     } else {
         let user = users::get(&mut *tx, id).await?.ok_or(AppError::NotFound)?;

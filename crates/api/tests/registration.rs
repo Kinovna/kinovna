@@ -124,6 +124,7 @@ async fn open_registration_waits_for_approval(pool: MySqlPool) {
         .await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.raw);
     assert_eq!(res.body["status"], "pending");
+    assert_eq!(res.body["username"], "jana");
     assert!(res.body.get("access_token").is_none());
 
     let login = app.login("jana", PASSWORD).await;

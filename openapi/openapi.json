@@ -13525,11 +13525,16 @@
         "type": "object",
         "description": "The account waits for an administrator's approval; sign-in works after it.",
         "required": [
-          "status"
+          "status",
+          "username"
         ],
         "properties": {
           "status": {
             "$ref": "#/components/schemas/RegisterPendingStatus"
+          },
+          "username": {
+            "type": "string",
+            "description": "The registered name (sign-in after approval)."
           }
         }
       },
