@@ -556,11 +556,7 @@ pub async fn ensure_episode(
     if let Some(url) = episode_meta.and_then(|e| e.still_url.clone()) {
         let state = state.clone();
         let id = row.id;
-        tokio::spawn(async move {
-            if let Err(err) = images::download(&state, id, "still", &url).await {
-                tracing::debug!(error = %err, "episode still download failed");
-            }
-        });
+        tokio::spawn(async move { try_download(&state, id, "still", &url).await });
     }
     tracing::info!(series = %series.title, season, episode, from_source = episode_meta.is_some(), "missing episode created for a found file");
     state
@@ -761,7 +757,7 @@ async fn download_images(
             continue;
         }
         if let Some(r) = images::pick(&refs, kind, &short, prefer_no_lang) {
-            images::download(state, item_id, images::kind_str(kind), &r.url).await?;
+            try_download(state, item_id, images::kind_str(kind), &r.url).await;
         }
     }
     // season posters and episode thumbnails
@@ -777,7 +773,7 @@ async fn download_images(
             if let Some(url) = &sm.poster_url
                 && !(only_missing && has_image(state, season.id, "poster").await?)
             {
-                images::download(state, season.id, "poster", url).await?;
+                try_download(state, season.id, "poster", url).await;
             }
             for episode in items::children(state.db(), season.id).await? {
                 let still = sm
@@ -788,12 +784,19 @@ async fn download_images(
                 if let Some(url) = still
                     && !(only_missing && has_image(state, episode.id, "still").await?)
                 {
-                    images::download(state, episode.id, "still", url).await?;
+                    try_download(state, episode.id, "still", url).await;
                 }
             }
         }
     }
     Ok(())
+}
+
+/// One unavailable image (TMDB answers 404 for some) must not stop the download of the others.
+async fn try_download(state: &AppState, item_id: Uuid, kind: &str, url: &str) {
+    if let Err(err) = images::download(state, item_id, kind, url).await {
+        tracing::warn!(%item_id, kind, url, error = %err, "image download failed");
+    }
 }
 
 async fn has_image(state: &AppState, item_id: Uuid, kind: &str) -> AppResult<bool> {
