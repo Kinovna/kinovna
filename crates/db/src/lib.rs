@@ -8,6 +8,7 @@ use sqlx::{ConnectOptions, Executor};
 pub mod devices;
 pub mod external_ids;
 pub mod files;
+pub mod invites;
 pub mod items;
 pub mod jobs;
 pub mod lists;

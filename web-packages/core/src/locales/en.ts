@@ -66,7 +66,9 @@ export const en = {
 		refresh_token_reused: 'This device was signed out for security reasons.',
 		unavailable: 'The service is not available right now.',
 		internal: 'Internal server error.',
-		gone: 'This has expired.'
+		gone: 'This has expired.',
+		approval_pending: 'The account is waiting for an administrator’s approval.',
+		too_many_requests: 'Too many attempts. Please try again later.'
 	},
 	format: {
 		seconds: { one: '{count} s', other: '{count} s' },
@@ -114,7 +116,21 @@ export const en = {
 		changePassword: 'Change password',
 		currentPassword: 'Current password',
 		newPassword: 'New password',
-		passwordChanged: 'Password changed. Other devices were signed out.'
+		passwordChanged: 'Password changed. Other devices were signed out.',
+		register: {
+			title: 'Sign up',
+			subtitle: 'New account on {server}',
+			link: 'No account? Sign up',
+			confirm: 'Password again',
+			mismatch: 'The passwords do not match.',
+			submit: 'Create account',
+			haveAccount: 'Already have an account? Sign in',
+			toLogin: 'To sign-in',
+			approvalHint: 'An administrator has to approve the new account before you can sign in.',
+			pending: 'The account was created and is waiting for an administrator’s approval. You can sign in once it is approved.',
+			closed: 'Sign-up is turned off on this server. Ask the administrator for an account.',
+			inviteInvalid: 'This invitation is no longer valid (it expired or was used up). Ask for a new one.'
+		}
 	},
 	setup: {
 		title: 'Welcome to Kinovna',
@@ -1048,7 +1064,35 @@ export const en = {
 		accessDate: 'Access until',
 		accessHint: 'After this day (and the grace period from security settings) the user cannot play. Applies to their profiles too. Empty = unlimited.',
 		accessAdd: '+{days} days',
-		accessUnlimited: 'Unlimited'
+		accessUnlimited: 'Unlimited',
+		pending: 'Waiting for approval',
+		approve: 'Approve',
+		approved: 'Account “{name}” is approved.',
+		reject: 'Reject',
+		rejectConfirm: 'Reject the sign-up of “{name}”? The account will be deleted.',
+		invites: {
+			title: 'Invitations',
+			hint: 'A link for signing up a new account. It works even with open sign-up turned off and the account does not wait for approval.',
+			create: 'New invitation',
+			createCopy: 'Create and copy link',
+			copy: 'Copy link',
+			delete: 'Cancel invitation',
+			deleteConfirm: 'Cancel the invitation? The link stops working, accounts already created stay.',
+			empty: 'No invitations yet.',
+			untitled: 'Invitation',
+			expired: 'Invalid',
+			note: 'Who is it for',
+			noteHint: 'Only for you, the user will not see it.',
+			maxUses: 'Accounts',
+			validDays: 'Valid (days)',
+			accessDays: 'Access (days)',
+			limitsHint: 'Empty field = no limit. Access limits how long the new account can play.',
+			uses: 'Used {uses}/{max}',
+			usesUnlimited: 'Used {uses}×',
+			expires: 'valid until {date}',
+			noExpiry: 'no expiry',
+			access: '{days} days of access'
+		}
 	},
 	apps: {
 		title: 'Download apps',

@@ -59,6 +59,14 @@ pub mod keys {
     pub const ACCESS_GRACE_DAYS: &str = "auth.access_grace_days";
     /// Page where the user extends access (e.g. the page of a payment plugin).
     pub const ACCESS_RENEW_LINK: &str = "auth.access_renew_link";
+    /// Anyone can create an account on the sign-in page (invitation links work always).
+    pub const REGISTRATION_OPEN: &str = "auth.registration_open";
+    /// A self-registered account waits for an administrator's approval.
+    pub const REGISTRATION_APPROVAL: &str = "auth.registration_approval";
+    /// Role of a self-registered account.
+    pub const REGISTRATION_ROLE: &str = "auth.registration_role";
+    /// Access (trial) of a self-registered account in days; 0 = unrestricted.
+    pub const REGISTRATION_ACCESS_DAYS: &str = "auth.registration_access_days";
 
     pub const LOG_LEVEL: &str = "logging.level";
 
@@ -560,6 +568,41 @@ fn core_defs() -> Vec<SettingDef> {
                 max_len: 200,
             },
             json!(""),
+        ),
+        def(
+            k::REGISTRATION_OPEN,
+            g::SECURITY,
+            "Open registration",
+            "Anyone who can reach the server can create an account on the sign-in page. Invitation links from user management work even when this is off.",
+            SettingType::Bool,
+            json!(false),
+        ),
+        def(
+            k::REGISTRATION_APPROVAL,
+            g::SECURITY,
+            "Approve new accounts",
+            "A self-registered account stays blocked until an administrator approves it in user management. Administrators get a notification.",
+            SettingType::Bool,
+            json!(true),
+        ),
+        def(
+            k::REGISTRATION_ROLE,
+            g::SECURITY,
+            "Role of new accounts",
+            "Role key of self-registered accounts (user or a custom role). The administrator role is never given; an unknown role falls back to user.",
+            SettingType::String {
+                min_len: 1,
+                max_len: 64,
+            },
+            json!("user"),
+        ),
+        def(
+            k::REGISTRATION_ACCESS_DAYS,
+            g::SECURITY,
+            "Access of new accounts (days)",
+            "Trial access of a self-registered account; after it the user cannot play until access is extended. 0 = unrestricted.",
+            int(0, 3650),
+            json!(0),
         ),
         def(
             k::LOG_LEVEL,

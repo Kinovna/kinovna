@@ -66,7 +66,9 @@ export const sk: Dictionary = {
 		refresh_token_reused: 'Toto zariadenie bolo z bezpečnostných dôvodov odhlásené.',
 		unavailable: 'Služba momentálne nie je dostupná.',
 		internal: 'Interná chyba servera.',
-		gone: 'Platnosť vypršala.'
+		gone: 'Platnosť vypršala.',
+		approval_pending: 'Účet čaká na schválenie administrátorom.',
+		too_many_requests: 'Príliš veľa pokusov. Skúste to prosím neskôr.'
 	},
 	format: {
 		seconds: { one: '{count} s', few: '{count} s', many: '{count} s', other: '{count} s' },
@@ -114,7 +116,21 @@ export const sk: Dictionary = {
 		changePassword: 'Zmeniť heslo',
 		currentPassword: 'Aktuálne heslo',
 		newPassword: 'Nové heslo',
-		passwordChanged: 'Heslo bolo zmenené. Ostatné zariadenia boli odhlásené.'
+		passwordChanged: 'Heslo bolo zmenené. Ostatné zariadenia boli odhlásené.',
+		register: {
+			title: 'Registrácia',
+			subtitle: 'Nový účet na serveri {server}',
+			link: 'Nemáte účet? Zaregistrujte sa',
+			confirm: 'Heslo znova',
+			mismatch: 'Heslá sa nezhodujú.',
+			submit: 'Vytvoriť účet',
+			haveAccount: 'Už máte účet? Prihláste sa',
+			toLogin: 'Na prihlásenie',
+			approvalHint: 'Nový účet musí schváliť administrátor, až potom sa prihlásite.',
+			pending: 'Účet je vytvorený a čaká na schválenie administrátorom. Hneď ako ho schváli, môžete sa prihlásiť.',
+			closed: 'Registrácia na tomto serveri je vypnutá. O účet požiadajte administrátora.',
+			inviteInvalid: 'Táto pozvánka už neplatí (vypršala alebo bola vyčerpaná). Požiadajte o novú.'
+		}
 	},
 	setup: {
 		title: 'Vitajte v Kinovne',
@@ -1080,7 +1096,35 @@ export const sk: Dictionary = {
 		accessDate: 'Prístup do',
 		accessHint: 'Po tomto dni (a odklade z nastavení zabezpečenia) používateľ neprehrá. Platí aj pre jeho profily. Prázdne = bez obmedzenia.',
 		accessAdd: '+{days} dní',
-		accessUnlimited: 'Bez obmedzenia'
+		accessUnlimited: 'Bez obmedzenia',
+		pending: 'Čaká na schválenie',
+		approve: 'Schváliť',
+		approved: 'Účet „{name}“ je schválený.',
+		reject: 'Zamietnuť',
+		rejectConfirm: 'Zamietnuť registráciu „{name}“? Účet sa zmaže.',
+		invites: {
+			title: 'Pozvánky',
+			hint: 'Odkaz na registráciu nového účtu. Funguje aj pri vypnutej otvorenej registrácii a účet nečaká na schválenie.',
+			create: 'Nová pozvánka',
+			createCopy: 'Vytvoriť a skopírovať odkaz',
+			copy: 'Kopírovať odkaz',
+			delete: 'Zrušiť pozvánku',
+			deleteConfirm: 'Zrušiť pozvánku? Odkaz prestane fungovať, už vytvorené účty zostanú.',
+			empty: 'Zatiaľ žiadne pozvánky.',
+			untitled: 'Pozvánka',
+			expired: 'Neplatná',
+			note: 'Pre koho',
+			noteHint: 'Len pre vás, používateľ ju neuvidí.',
+			maxUses: 'Počet účtov',
+			validDays: 'Platnosť (dni)',
+			accessDays: 'Prístup (dni)',
+			limitsHint: 'Prázdne pole = bez obmedzenia. Prístup obmedzí, ako dlho môže nový účet prehrávať.',
+			uses: 'Použité {uses}/{max}',
+			usesUnlimited: 'Použité {uses}×',
+			expires: 'platí do {date}',
+			noExpiry: 'bez vypršania',
+			access: 'prístup {days} dní'
+		}
 	},
 	apps: {
 		title: 'Aplikácie na stiahnutie',

@@ -56,6 +56,7 @@ impl Modify for BearerAuth {
         (name = routes::health::TAG, description = "Server health"),
         (name = routes::setup::TAG, description = "First-run setup wizard"),
         (name = routes::auth::TAG, description = "Sign-in, tokens and TV pairing"),
+        (name = routes::registration::TAG, description = "Registration: invitation links and open sign-up"),
         (name = routes::me::TAG, description = "Signed-in user and their devices"),
         (name = routes::clients::TAG, description = "Client app releases"),
         (name = routes::notifications::TAG, description = "Notifications of the signed-in user"),
@@ -87,7 +88,7 @@ fn v1_router() -> OpenApiRouter<AppState> {
         admin_items, admin_jobs, admin_pending, admin_plugins, admin_roles, admin_roots,
         admin_settings, admin_sources, admin_system, admin_tasks, admin_transforms, admin_users,
         auth, events, hls, items, lists, me, notifications, people, playback, plugin_pages,
-        profiles, setup, subtitles, uploads as file_uploads, watch,
+        profiles, registration, setup, subtitles, uploads as file_uploads, watch,
     };
     // uploading images and subtitles needs a larger body than the default 2 MB
     let uploads = OpenApiRouter::new()
@@ -130,6 +131,13 @@ fn v1_router() -> OpenApiRouter<AppState> {
         .routes(routes!(auth::pair_start))
         .routes(routes!(auth::pair_approve))
         .routes(routes!(auth::pair_poll))
+        .routes(routes!(registration::registration_info))
+        .routes(routes!(registration::register))
+        .routes(routes!(
+            registration::list_invites,
+            registration::create_invite
+        ))
+        .routes(routes!(registration::delete_invite))
         .routes(routes!(me::me))
         .routes(routes!(me::set_language))
         .routes(routes!(me::my_integrations))

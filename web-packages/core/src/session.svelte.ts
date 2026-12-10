@@ -168,6 +168,23 @@ export class Session {
 		await this.refresh();
 	}
 
+	/**
+	 * Creates an account (invitation link or open registration). An active account is signed in right away;
+	 * `pending` = it waits for an administrator's approval.
+	 */
+	async register(
+		username: string,
+		password: string,
+		invite: string | null,
+		device: Schemas['DeviceInfo']
+	): Promise<'active' | 'pending'> {
+		const res = await unwrap(this.client.POST('/api/v1/auth/register', { body: { username, password, invite, device } }));
+		if (res.status === 'pending') return 'pending';
+		this.accept(res);
+		await this.refresh();
+		return 'active';
+	}
+
 	/** Switches this device to another profile of the account (new tokens of the profile). */
 	async switchProfile(profileId: string): Promise<void> {
 		const tokens = await unwrap(this.client.POST('/api/v1/profiles/{id}/switch', { params: { path: { id: profileId } } }));

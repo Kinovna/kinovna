@@ -67,7 +67,9 @@ export const cs: Dictionary = {
 		refresh_token_reused: 'Toto zařízení bylo z bezpečnostních důvodů odhlášeno.',
 		unavailable: 'Služba momentálně není dostupná.',
 		internal: 'Interní chyba serveru.',
-		gone: 'Platnost vypršela.'
+		gone: 'Platnost vypršela.',
+		approval_pending: 'Účet čeká na schválení administrátorem.',
+		too_many_requests: 'Příliš mnoho pokusů. Zkuste to prosím později.'
 	},
 	format: {
 		seconds: { one: '{count} s', few: '{count} s', many: '{count} s', other: '{count} s' },
@@ -115,7 +117,21 @@ export const cs: Dictionary = {
 		changePassword: 'Změnit heslo',
 		currentPassword: 'Současné heslo',
 		newPassword: 'Nové heslo',
-		passwordChanged: 'Heslo bylo změněno. Ostatní zařízení byla odhlášena.'
+		passwordChanged: 'Heslo bylo změněno. Ostatní zařízení byla odhlášena.',
+		register: {
+			title: 'Registrace',
+			subtitle: 'Nový účet na serveru {server}',
+			link: 'Nemáte účet? Zaregistrujte se',
+			confirm: 'Heslo znovu',
+			mismatch: 'Hesla se neshodují.',
+			submit: 'Vytvořit účet',
+			haveAccount: 'Už máte účet? Přihlaste se',
+			toLogin: 'Na přihlášení',
+			approvalHint: 'Nový účet musí schválit administrátor, teprve potom se přihlásíte.',
+			pending: 'Účet je vytvořený a čeká na schválení administrátorem. Jakmile ho schválí, můžete se přihlásit.',
+			closed: 'Registrace na tomto serveru je vypnutá. O účet požádejte administrátora.',
+			inviteInvalid: 'Tato pozvánka už neplatí (vypršela nebo byla vyčerpána). Požádejte o novou.'
+		}
 	},
 	setup: {
 		title: 'Vítejte v Kinovně',
@@ -1071,7 +1087,35 @@ network: 'Přístup k internetu',
 		accessDate: 'Přístup do',
 		accessHint: 'Po tomto dni (a odkladu z nastavení zabezpečení) uživatel nepřehraje. Platí i pro jeho profily. Prázdné = bez omezení.',
 		accessAdd: '+{days} dní',
-		accessUnlimited: 'Bez omezení'
+		accessUnlimited: 'Bez omezení',
+		pending: 'Čeká na schválení',
+		approve: 'Schválit',
+		approved: 'Účet „{name}“ je schválený.',
+		reject: 'Zamítnout',
+		rejectConfirm: 'Zamítnout registraci „{name}“? Účet se smaže.',
+		invites: {
+			title: 'Pozvánky',
+			hint: 'Odkaz pro registraci nového účtu. Funguje i při vypnuté otevřené registraci a účet nečeká na schválení.',
+			create: 'Nová pozvánka',
+			createCopy: 'Vytvořit a zkopírovat odkaz',
+			copy: 'Kopírovat odkaz',
+			delete: 'Zrušit pozvánku',
+			deleteConfirm: 'Zrušit pozvánku? Odkaz přestane fungovat, už vytvořené účty zůstanou.',
+			empty: 'Zatím žádné pozvánky.',
+			untitled: 'Pozvánka',
+			expired: 'Neplatná',
+			note: 'Pro koho',
+			noteHint: 'Jen pro vás, uživatel ji neuvidí.',
+			maxUses: 'Počet účtů',
+			validDays: 'Platnost (dny)',
+			accessDays: 'Přístup (dny)',
+			limitsHint: 'Prázdné pole = bez omezení. Přístup omezí, jak dlouho nový účet může přehrávat.',
+			uses: 'Použito {uses}/{max}',
+			usesUnlimited: 'Použito {uses}×',
+			expires: 'platí do {date}',
+			noExpiry: 'bez vypršení',
+			access: 'přístup {days} dní'
+		}
 	},
 	apps: {
 		title: 'Aplikace ke stažení',

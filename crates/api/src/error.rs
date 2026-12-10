@@ -64,6 +64,9 @@ pub enum AppError {
         detail: String,
         retry_after_secs: u64,
     },
+    /// Too many attempts from one address (registration): `429` with `Retry-After`.
+    #[error("too many requests")]
+    TooManyRequests { retry_after_secs: u64 },
     /// Internal error: the detail is logged, not sent to the client.
     #[error(transparent)]
     Internal(Box<dyn std::error::Error + Send + Sync>),
@@ -102,6 +105,7 @@ impl AppError {
             Self::BadRequest(m) | Self::Conflict(m) | Self::Gone(m) => ExtError::Invalid(m),
             Self::Unavailable(m) => ExtError::Unavailable(m),
             Self::Busy { detail, .. } => ExtError::Unavailable(detail),
+            Self::TooManyRequests { .. } => ExtError::Unavailable("too many requests".into()),
             Self::Forbidden
             | Self::PinRequired
             | Self::AccessExpired
@@ -171,6 +175,12 @@ impl AppError {
                 Some(detail),
                 vec![],
             ),
+            Self::TooManyRequests { .. } => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_requests",
+                Some("too many attempts; try again later".into()),
+                vec![],
+            ),
             Self::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal", None, vec![]),
         }
     }
@@ -213,7 +223,8 @@ impl IntoResponse for AppError {
         let retry_after = match &self {
             Self::Busy {
                 retry_after_secs, ..
-            } => Some(*retry_after_secs),
+            }
+            | Self::TooManyRequests { retry_after_secs } => Some(*retry_after_secs),
             _ => None,
         };
         let (status, code, detail, errors) = self.parts();

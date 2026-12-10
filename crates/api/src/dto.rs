@@ -81,6 +81,8 @@ pub struct UserDto {
     #[schema(example = "user")]
     pub role: String,
     pub disabled: bool,
+    /// Self-registered account waiting for approval (enabling it approves it).
+    pub approval_pending: bool,
     #[serde(with = "time::serde::rfc3339")]
     #[schema(value_type = String, format = DateTime)]
     pub created_at: OffsetDateTime,
@@ -144,6 +146,7 @@ impl From<UserRow> for UserDto {
             role: u.role,
             username: u.username,
             disabled: u.disabled,
+            approval_pending: u.approval_pending,
             created_at: u.created_at,
             language: u.language,
             access_until: u.access_until,

@@ -289,6 +289,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invitation links. */
+        get: operations["list_invites"];
+        put?: never;
+        /** New invitation link. */
+        post: operations["create_invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/invites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancels an invitation link (accounts created by it stay). */
+        delete: operations["delete_invite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/items": {
         parameters: {
             query?: never;
@@ -1378,7 +1413,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * User edit. Changing the password or blocking signs them out of all devices.
+         * User edit. Changing the password or blocking signs them out of all devices; enabling a
+         *     registration waiting for approval approves it.
          *     The last active administrator must not lose the role or be blocked.
          */
         patch: operations["update_user"];
@@ -1507,6 +1543,44 @@ export interface paths {
          *     signs out the whole device (`refresh_token_reused`).
          */
         post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New account by an invitation link or by open registration (public). An invitation gives the
+         *     role and access from the link and the account works right away; open registration takes them
+         *     from the settings and may wait for approval.
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether and how a new account can be created (public, for the sign-in and registration page). */
+        get: operations["registration_info"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2943,6 +3017,29 @@ export interface components {
             /** @description Plugin ID (`jellyfin`). */
             source: string;
         };
+        CreateInvite: {
+            /**
+             * Format: int32
+             * @description Access of new accounts in days; `null` = unrestricted.
+             */
+            access_days?: number | null;
+            /**
+             * Format: int32
+             * @description How many accounts the link creates; `null` = unlimited.
+             */
+            max_uses?: number | null;
+            note?: string | null;
+            /**
+             * @description Role key of new accounts.
+             * @example user
+             */
+            role: string;
+            /**
+             * Format: int32
+             * @description Link validity in days; `null` = never expires.
+             */
+            valid_days?: number | null;
+        };
         CreateItem: {
             /** Format: int32 */
             episode_number?: number | null;
@@ -3225,6 +3322,32 @@ export interface components {
         InstallRequest: {
             catalog_url: string;
             id: string;
+        };
+        InviteDto: {
+            /**
+             * Format: int32
+             * @description Access of new accounts in days; `null` = unrestricted.
+             */
+            access_days?: number | null;
+            /** @description Code for the link `/register?invite=<code>`. */
+            code: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description `null` = unlimited.
+             */
+            max_uses?: number | null;
+            note?: string | null;
+            role: string;
+            /** @description The link still creates accounts. */
+            usable: boolean;
+            /** Format: int32 */
+            uses: number;
         };
         ItemActionDto: {
             /** @description Icon name (the client maps it to its own set). */
@@ -4030,6 +4153,45 @@ export interface components {
              */
             app_version?: string | null;
             refresh_token: string;
+        };
+        /** @description The account is active: tokens for the device (signed in right away). */
+        RegisterActive: components["schemas"]["TokenResponse"] & {
+            status: components["schemas"]["RegisterActiveStatus"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "active";
+        };
+        /** @enum {string} */
+        RegisterActiveStatus: "active";
+        /** @description The account waits for an administrator's approval; sign-in works after it. */
+        RegisterPending: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            status: "pending";
+        };
+        /** @enum {string} */
+        RegisterPendingStatus: "pending";
+        RegisterRequest: {
+            device: components["schemas"]["DeviceInfo"];
+            /** @description Invitation code; without it only open registration works. */
+            invite?: string | null;
+            password: string;
+            username: string;
+        };
+        /** @description Result of registration by `status`. */
+        RegisterResponse: components["schemas"]["RegisterPending"] | components["schemas"]["RegisterActive"];
+        RegistrationInfo: {
+            /** @description A self-registered account waits for an administrator's approval. */
+            approval: boolean;
+            /** @description The invitation from the query still creates accounts; `null` without `invite`. */
+            invite_valid?: boolean | null;
+            /** @description Anyone can register (the sign-in page shows the link). */
+            open: boolean;
         };
         RelinkRequest: {
             rel_path: string;
@@ -4893,6 +5055,8 @@ export interface components {
              * @description Access until (subscription); `null` = unrestricted.
              */
             access_until?: string | null;
+            /** @description Self-registered account waiting for approval (enabling it approves it). */
+            approval_pending: boolean;
             /** @description Profile avatar color (`#rrggbb`). */
             avatar_color?: string | null;
             /** Format: date-time */
@@ -5620,6 +5784,91 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_invites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: {
                 headers: {
@@ -7980,7 +8229,7 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
-            /** @description `invalid_credentials` */
+            /** @description `invalid_credentials`, `approval_pending` */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -8171,6 +8420,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterResponse"];
+                };
+            };
+            /** @description Registration is closed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The name is taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The invitation expired or was used up */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    registration_info: {
+        parameters: {
+            query?: {
+                /** @description Invitation code from the link; the answer says whether it still works. */
+                invite?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationInfo"];
                 };
             };
         };

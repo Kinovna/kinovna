@@ -48,7 +48,7 @@ pub struct LoginRequest {
     request_body = LoginRequest,
     responses(
         (status = 200, body = TokenResponse),
-        (status = 401, body = Problem, description = "`invalid_credentials`"),
+        (status = 401, body = Problem, description = "`invalid_credentials`, `approval_pending`"),
         (status = 422, body = Problem),
     )
 )]
@@ -60,11 +60,13 @@ pub async fn login(
     req.device.validate("device")?;
     let user = users::find_by_username(state.db(), req.username.trim()).await?;
     let password = req.password;
-    let (user, rehashed) = tokio::task::spawn_blocking(move || {
+    let (user, rehashed, pending) = tokio::task::spawn_blocking(move || {
         let hash = user
             .as_ref()
             .map_or(DUMMY_HASH.as_str(), |u| u.password_hash.as_str());
         let valid = verify_password(&password, hash);
+        // a registration waiting for approval: told only to whoever knows the password
+        let pending = valid && user.as_ref().is_some_and(|u| u.approval_pending);
         // an account profile does not sign in with a password (it is switched to from the account)
         let user = user.filter(|u| valid && !u.disabled && u.owner_id.is_none());
         // password imported from Jellyfin: stored as argon2id after sign-in
@@ -72,10 +74,16 @@ pub async fn login(
             .as_ref()
             .filter(|u| needs_rehash(&u.password_hash))
             .and_then(|_| hash_password(&password).ok());
-        (user, rehashed)
+        (user, rehashed, pending)
     })
     .await
     .map_err(AppError::internal)?;
+    if pending {
+        return Err(AppError::unauthorized(
+            "approval_pending",
+            "the account is waiting for an administrator's approval",
+        ));
+    }
     let user = user.ok_or_else(invalid_credentials)?;
     if let Some(hash) = rehashed {
         users::set_password(state.db(), user.id, &hash).await?;

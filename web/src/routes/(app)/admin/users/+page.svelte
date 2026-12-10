@@ -1,10 +1,11 @@
 <script lang="ts">
+	import InvitesCard from '#lib/components/InvitesCard.svelte';
 	import UserAccessDialog from '#lib/components/UserAccessDialog.svelte';
 	import { roleLabel } from '#lib/roles.ts';
 	import { session } from '#lib/session.ts';
 	import { deviceInfo, errorMessage, formatDate, formatDateTime, t, unwrap, type Schemas } from '@kinovna/core';
 	import { Badge, Button, Card, Dialog, PageHeader, SelectField, Spinner, TextField, confirm, toast } from '@kinovna/ui';
-	import { CalendarClock, KeyRound, LogIn, Plus, Trash2, UserRound } from '@lucide/svelte';
+	import { CalendarClock, Check, KeyRound, LogIn, Plus, Trash2, UserRound, X } from '@lucide/svelte';
 
 	type User = Schemas['UserDto'];
 
@@ -80,8 +81,16 @@
 		return !!user.access_until && new Date(user.access_until).getTime() <= Date.now();
 	}
 
+	async function approve(user: User) {
+		if (await update(user, { disabled: false })) toast.success(t('users.approved', { name: user.username }));
+	}
+
 	async function remove(user: User) {
-		const ok = await confirm({ title: t('common.delete'), message: t('users.deleteConfirm', { name: user.username }), confirmLabel: t('common.delete'), danger: true });
+		const ok = await confirm(
+			user.approval_pending
+				? { title: t('users.reject'), message: t('users.rejectConfirm', { name: user.username }), confirmLabel: t('users.reject'), danger: true }
+				: { title: t('common.delete'), message: t('users.deleteConfirm', { name: user.username }), confirmLabel: t('common.delete'), danger: true }
+		);
 		if (!ok) return;
 		try {
 			await unwrap(session.client.DELETE('/api/v1/admin/users/{id}', { params: { path: { id: user.id } } }));
@@ -128,13 +137,14 @@
 		<ul class="flex flex-col divide-y divide-line">
 			{#each users as user (user.id)}
 				{@const me = user.id === session.user?.id}
-				<li class={['flex flex-wrap items-center gap-4 py-3', { 'opacity-50': user.disabled }]}>
+				<li class={['flex flex-wrap items-center gap-4 py-3', { 'opacity-50': user.disabled && !user.approval_pending }]}>
 					<div class="rounded-full bg-surface-2 p-2.5 text-muted"><UserRound size={20} /></div>
 					<div class="min-w-0 flex-1">
 						<p class="flex items-center gap-2 font-medium text-text">
 							{user.username}
 							{#if me}<Badge tone="success">{t('users.you')}</Badge>{/if}
-							{#if user.disabled}<Badge tone="danger">{t('users.disabled')}</Badge>{/if}
+							{#if user.approval_pending}<Badge tone="accent">{t('users.pending')}</Badge>
+							{:else if user.disabled}<Badge tone="danger">{t('users.disabled')}</Badge>{/if}
 							{#if user.access_until}
 								<Badge tone={accessExpired(user) ? 'danger' : 'info'}>
 									{t(accessExpired(user) ? 'users.accessExpired' : 'users.accessUntil', { date: formatDate(user.access_until) })}
@@ -143,6 +153,16 @@
 						</p>
 						<p class="text-sm text-muted">{formatDateTime(user.created_at)}</p>
 					</div>
+					{#if user.approval_pending}
+						<Button size="sm" variant="primary" onclick={() => approve(user)}>
+							{#snippet icon()}<Check size={16} />{/snippet}
+							{t('users.approve')}
+						</Button>
+						<Button size="sm" variant="ghost" onclick={() => remove(user)}>
+							{#snippet icon()}<X size={16} />{/snippet}
+							{t('users.reject')}
+						</Button>
+					{/if}
 					<div class="w-40">
 						<SelectField
 							aria-label={t('users.role')}
@@ -181,7 +201,7 @@
 							{t('users.impersonate')}
 						</Button>
 					{/if}
-					{#if !me}
+					{#if !me && !user.approval_pending}
 						<Button size="sm" variant="ghost" onclick={() => update(user, { disabled: !user.disabled })}>
 							{user.disabled ? t('users.enable') : t('users.disable')}
 						</Button>
@@ -194,6 +214,8 @@
 		</ul>
 	{/if}
 </Card>
+
+<div class="mt-6"><InvitesCard {roles} /></div>
 
 <Dialog bind:open={addOpen} title={t('users.add')} size="sm">
 	<form id="add-user" class="flex flex-col gap-4" onsubmit={add}>

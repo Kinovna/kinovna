@@ -996,6 +996,122 @@
         ]
       }
     },
+    "/api/v1/admin/invites": {
+      "get": {
+        "tags": [
+          "registration"
+        ],
+        "summary": "Invitation links.",
+        "operationId": "list_invites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "registration"
+        ],
+        "summary": "New invitation link.",
+        "operationId": "create_invite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInvite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/invites/{id}": {
+      "delete": {
+        "tags": [
+          "registration"
+        ],
+        "summary": "Cancels an invitation link (accounts created by it stay).",
+        "operationId": "delete_invite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/admin/items": {
       "post": {
         "tags": [
@@ -4345,7 +4461,7 @@
         "tags": [
           "admin-users"
         ],
-        "summary": "User edit. Changing the password or blocking signs them out of all devices.\nThe last active administrator must not lose the role or be blocked.",
+        "summary": "User edit. Changing the password or blocking signs them out of all devices; enabling a\nregistration waiting for approval approves it.\nThe last active administrator must not lose the role or be blocked.",
         "operationId": "update_user",
         "parameters": [
           {
@@ -4506,7 +4622,7 @@
             }
           },
           "401": {
-            "description": "`invalid_credentials`",
+            "description": "`invalid_credentials`, `approval_pending`",
             "content": {
               "application/json": {
                 "schema": {
@@ -4731,6 +4847,115 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "registration"
+        ],
+        "summary": "New account by an invitation link or by open registration (public). An invitation gives the\nrole and access from the link and the account works right away; open registration takes them\nfrom the settings and may wait for approval.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Registration is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The name is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The invitation expired or was used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/registration": {
+      "get": {
+        "tags": [
+          "registration"
+        ],
+        "summary": "Whether and how a new account can be created (public, for the sign-in and registration page).",
+        "operationId": "registration_info",
+        "parameters": [
+          {
+            "name": "invite",
+            "in": "query",
+            "description": "Invitation code from the link; the answer says whether it still works.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationInfo"
                 }
               }
             }
@@ -9868,6 +10093,49 @@
           }
         }
       },
+      "CreateInvite": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "access_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Access of new accounts in days; `null` = unrestricted."
+          },
+          "max_uses": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many accounts the link creates; `null` = unlimited."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "description": "Role key of new accounts.",
+            "example": "user"
+          },
+          "valid_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Link validity in days; `null` = never expires."
+          }
+        }
+      },
       "CreateItem": {
         "type": "object",
         "required": [
@@ -10749,6 +11017,71 @@
           },
           "id": {
             "type": "string"
+          }
+        }
+      },
+      "InviteDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "role",
+          "uses",
+          "usable",
+          "created_at"
+        ],
+        "properties": {
+          "access_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Access of new accounts in days; `null` = unrestricted."
+          },
+          "code": {
+            "type": "string",
+            "description": "Code for the link `/register?invite=<code>`."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "max_uses": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null` = unlimited."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          },
+          "usable": {
+            "type": "boolean",
+            "description": "The link still creates accounts."
+          },
+          "uses": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -13160,6 +13493,117 @@
           },
           "refresh_token": {
             "type": "string"
+          }
+        }
+      },
+      "RegisterActive": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/TokenResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/RegisterActiveStatus"
+              }
+            }
+          }
+        ],
+        "description": "The account is active: tokens for the device (signed in right away)."
+      },
+      "RegisterActiveStatus": {
+        "type": "string",
+        "enum": [
+          "active"
+        ]
+      },
+      "RegisterPending": {
+        "type": "object",
+        "description": "The account waits for an administrator's approval; sign-in works after it.",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/RegisterPendingStatus"
+          }
+        }
+      },
+      "RegisterPendingStatus": {
+        "type": "string",
+        "enum": [
+          "pending"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password",
+          "device"
+        ],
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/DeviceInfo"
+          },
+          "invite": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Invitation code; without it only open registration works."
+          },
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "RegisterResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RegisterPending"
+          },
+          {
+            "$ref": "#/components/schemas/RegisterActive"
+          }
+        ],
+        "description": "Result of registration by `status`.",
+        "discriminator": {
+          "propertyName": "status",
+          "mapping": {
+            "active": "#/components/schemas/RegisterActive",
+            "pending": "#/components/schemas/RegisterPending"
+          }
+        }
+      },
+      "RegistrationInfo": {
+        "type": "object",
+        "required": [
+          "open",
+          "approval"
+        ],
+        "properties": {
+          "approval": {
+            "type": "boolean",
+            "description": "A self-registered account waits for an administrator's approval."
+          },
+          "invite_valid": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The invitation from the query still creates accounts; `null` without `invite`."
+          },
+          "open": {
+            "type": "boolean",
+            "description": "Anyone can register (the sign-in page shows the link)."
           }
         }
       },
@@ -15851,6 +16295,7 @@
           "username",
           "role",
           "disabled",
+          "approval_pending",
           "created_at",
           "display_name"
         ],
@@ -15862,6 +16307,10 @@
             ],
             "format": "date-time",
             "description": "Access until (subscription); `null` = unrestricted."
+          },
+          "approval_pending": {
+            "type": "boolean",
+            "description": "Self-registered account waiting for approval (enabling it approves it)."
           },
           "avatar_color": {
             "type": [
@@ -16144,6 +16593,10 @@
     {
       "name": "auth",
       "description": "Sign-in, tokens and TV pairing"
+    },
+    {
+      "name": "registration",
+      "description": "Registration: invitation links and open sign-up"
     },
     {
       "name": "me",

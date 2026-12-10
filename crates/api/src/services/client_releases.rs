@@ -93,7 +93,10 @@ fn is_version_asset(name: &str, version: &str) -> bool {
     let tag = format!("-{version}");
     name.match_indices(&tag).any(|(i, _)| {
         let rest = &name[i + tag.len()..];
-        rest.starts_with('-') || rest.strip_prefix('.').is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()))
+        rest.starts_with('-')
+            || rest
+                .strip_prefix('.')
+                .is_some_and(|r| !r.starts_with(|c: char| c.is_ascii_digit()))
     })
 }
 
@@ -190,7 +193,10 @@ mod tests {
     #[test]
     fn keeps_only_assets_of_the_version() {
         assert!(is_version_asset("kinovna-tizen-0.1.28.wgt", "0.1.28"));
-        assert!(is_version_asset("kinovna-desktop-0.1.28-linux-amd64.deb", "0.1.28"));
+        assert!(is_version_asset(
+            "kinovna-desktop-0.1.28-linux-amd64.deb",
+            "0.1.28"
+        ));
         assert!(!is_version_asset("kinovna-tizen-0.1.25.wgt", "0.1.28"));
         assert!(!is_version_asset("kinovna-tizen-dev-509f33d.wgt", "0.1.28"));
         assert!(!is_version_asset("kinovna-tizen-0.1.281.wgt", "0.1.28"));

@@ -10,7 +10,7 @@ import type { LayoutLoad } from './$types';
 export const ssr = false;
 export const prerender = false;
 
-const PUBLIC = ['/login', '/setup'];
+const PUBLIC = ['/login', '/setup', '/register'];
 
 /** Initializes the session once and guards every navigation. */
 export const load: LayoutLoad = async ({ url }) => {
@@ -30,7 +30,7 @@ export const load: LayoutLoad = async ({ url }) => {
 		if (path !== '/setup') redirect(307, '/setup');
 	} else if (!session.user) {
 		// after sign-in back to the original page (e.g. a link from a TV QR code)
-		if (path !== '/login') redirect(307, path === '/' ? '/login' : `/login?next=${encodeURIComponent(path + url.search)}`);
+		if (path !== '/login' && path !== '/register') redirect(307, path === '/' ? '/login' : `/login?next=${encodeURIComponent(path + url.search)}`);
 	} else if (PUBLIC.includes(path) || (path.startsWith('/admin') && !session.canAny(adminArea(path)?.permissions ?? []))) {
 		redirect(307, '/');
 	} else {

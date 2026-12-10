@@ -24,6 +24,7 @@ pub mod people;
 pub mod playback;
 pub mod plugin_pages;
 pub mod profiles;
+pub mod registration;
 pub mod setup;
 pub mod subtitles;
 pub mod uploads;

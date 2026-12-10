@@ -131,7 +131,8 @@ pub struct UpdateUser {
     pub access_until: Option<Option<OffsetDateTime>>,
 }
 
-/// User edit. Changing the password or blocking signs them out of all devices.
+/// User edit. Changing the password or blocking signs them out of all devices; enabling a
+/// registration waiting for approval approves it.
 /// The last active administrator must not lose the role or be blocked.
 #[utoipa::path(
     patch,
@@ -171,6 +172,10 @@ pub async fn update_user(
     }
     if let Some(disabled) = req.disabled {
         users::set_disabled(&mut *tx, id, disabled).await?;
+        if !disabled && user.approval_pending {
+            // enabling a waiting registration approves it
+            users::clear_approval(&mut *tx, id).await?;
+        }
     }
     if let Some(hash) = &hash {
         users::set_password(&mut *tx, id, hash).await?;

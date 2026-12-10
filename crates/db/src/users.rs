@@ -18,13 +18,15 @@ pub struct UserRow {
     pub role: String,
     pub created_at: OffsetDateTime,
     pub disabled: bool,
+    /// Registered by itself and waiting for an administrator's approval (also `disabled`).
+    pub approval_pending: bool,
     /// Access until (subscription expiry); `None` = no restriction. Profiles take the account value.
     pub access_until: Option<OffsetDateTime>,
     /// Interface and metadata language (`None` = the server default language).
     pub language: Option<String>,
 }
 
-const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, password_hash, role, created_at, disabled, access_until, language";
+const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, password_hash, role, created_at, disabled, approval_pending, access_until, language";
 
 pub async fn count(db: impl MySqlExecutor<'_>) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT COUNT(*) FROM users")
@@ -63,6 +65,47 @@ pub async fn insert(
     .bind(now)
     .execute(db)
     .await?;
+    Ok(())
+}
+
+/// A new account from registration.
+pub struct NewRegistered<'a> {
+    pub id: Uuid,
+    pub username: &'a str,
+    pub password_hash: &'a str,
+    pub role: &'a str,
+    /// Waits for approval (blocked until then).
+    pub pending: bool,
+    pub access_until: Option<OffsetDateTime>,
+    pub now: OffsetDateTime,
+}
+
+pub async fn insert_registered(
+    db: impl MySqlExecutor<'_>,
+    user: &NewRegistered<'_>,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO users (id, username, password_hash, role, created_at, disabled, approval_pending, access_until)          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(user.id)
+    .bind(user.username)
+    .bind(user.password_hash)
+    .bind(user.role)
+    .bind(user.now)
+    .bind(user.pending)
+    .bind(user.pending)
+    .bind(user.access_until)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Approval finished (or refused by keeping the block): the account no longer waits.
+pub async fn clear_approval(db: impl MySqlExecutor<'_>, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET approval_pending = FALSE WHERE id = ?")
+        .bind(id)
+        .execute(db)
+        .await?;
     Ok(())
 }
 

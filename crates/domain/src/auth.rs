@@ -162,6 +162,20 @@ pub fn new_refresh_token() -> (String, [u8; 32]) {
     (token, hash)
 }
 
+/// New registration invitation code (URL-safe, 128 bits).
+pub fn new_invite_code() -> String {
+    let raw: [u8; 16] = rand::random();
+    b64(&raw)
+}
+
+/// An invitation code of a sane shape (as [`new_invite_code`] creates it).
+pub fn valid_invite_code(code: &str) -> bool {
+    (16..=64).contains(&code.len())
+        && code
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
 pub fn refresh_token_hash(token: &str) -> [u8; 32] {
     sha256(token.as_bytes())
 }
