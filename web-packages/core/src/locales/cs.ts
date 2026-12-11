@@ -33,6 +33,7 @@ export const cs: Dictionary = {
 		edit: 'Upravit',
 		add: 'Přidat',
 		back: 'Zpět',
+		backToSearch: 'Zpět na hledání „{query}“',
 		next: 'Další',
 		skip: 'Přeskočit',
 		search: 'Hledat',

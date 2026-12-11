@@ -15,7 +15,7 @@
 	import { LIBRARY_STAFF, PERMISSIONS, errorMessage, formatClock, formatRating, formatRuntime, t, unwrap, type Schemas } from '@kinovna/core';
 	import { Badge, Button, Dialog, EmptyState, MediaBadges, WatchState, confirm, toast } from '@kinovna/ui';
 	import { ArrowLeft, ChevronRight, CircleAlert, FilePlus2, Film, Lock, LockOpen, Pencil, Play, RefreshCw, Replace, RotateCcw, Search, Star, Trash2, Tv } from '@lucide/svelte';
-	import { goto, invalidate, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidate, invalidateAll } from '$app/navigation';
 	import type { PageProps } from './$types';
 
 	type Summary = Schemas['ItemSummaryDto'];
@@ -40,9 +40,18 @@
 			(e.kind === 'job_finished' && e.job_kind !== 'refresh_metadata')
 	);
 
+	/** In-app page the title was opened from (library search, Home…): Back returns there with its search and scroll. */
+	let cameFrom = $state.raw<URL | null>(null);
+	afterNavigate(({ from }) => {
+		if (from?.url && !from.url.pathname.startsWith('/items/')) cameFrom = from.url;
+	});
+	let cameFromSearch = $derived(cameFrom?.searchParams.get('q'));
+
 	let editOpen = $state(false);
 	let rematchOpen = $state(false);
 	let rematchBusy = $state<string | null>(null);
+
+	const BACK_LINK = 'mb-3 inline-flex items-center gap-1.5 self-start text-sm text-muted hover:text-accent';
 
 	let canHaveFiles = $derived(item.kind === 'movie' || item.kind === 'episode');
 	let backdrop = $derived(item.images.backdrop ?? item.images.still);
@@ -179,9 +188,11 @@
 						{/if}
 					</nav>
 				{:else if item.parent_id}
-					<a href="/items/{item.parent_id}" class="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent">
-						<ArrowLeft size={16} />{t('common.back')}
-					</a>
+					<a href="/items/{item.parent_id}" class={BACK_LINK}><ArrowLeft size={16} />{t('common.back')}</a>
+				{:else if cameFrom}
+					<button type="button" class={BACK_LINK} onclick={() => history.back()}>
+						<ArrowLeft size={16} />{cameFromSearch ? t('common.backToSearch', { query: cameFromSearch }) : t('common.back')}
+					</button>
 				{/if}
 				<p class="text-xs font-semibold tracking-wider text-accent uppercase">
 					{t(`item.kind.${item.kind}`)}

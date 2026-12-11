@@ -32,6 +32,7 @@ export const sk: Dictionary = {
 		edit: 'Upraviť',
 		add: 'Pridať',
 		back: 'Späť',
+		backToSearch: 'Späť na vyhľadávanie „{query}“',
 		next: 'Ďalej',
 		skip: 'Preskočiť',
 		search: 'Hľadať',

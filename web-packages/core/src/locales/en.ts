@@ -32,6 +32,7 @@ export const en = {
 		edit: 'Edit',
 		add: 'Add',
 		back: 'Back',
+		backToSearch: 'Back to search “{query}”',
 		next: 'Next',
 		skip: 'Skip',
 		search: 'Search',
