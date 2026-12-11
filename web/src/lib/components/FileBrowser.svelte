@@ -34,6 +34,7 @@
 		loading = true;
 		error = null;
 		filter = '';
+		limit = PAGE;
 		current = path;
 		try {
 			listing = await unwrap(
@@ -63,6 +64,12 @@
 		const all = listing?.entries ?? [];
 		return words.length ? all.filter((e) => words.every((w) => fold(e.name).includes(w))) : all;
 	});
+	/** Rows rendered at once: a folder with thousands of titles (Movies) would freeze the browser. */
+	const PAGE = 200;
+	let limit = $state(PAGE);
+	let shown = $derived(entries.slice(0, limit));
+	/** Selection as a set (checked lookups for every row). */
+	let chosen = $derived(new Set(selected));
 
 	// the parent re-creates this component per root (`{#key rootId}`)
 	// svelte-ignore state_referenced_locally
@@ -103,14 +110,14 @@
 		{:else if error}
 			<p class="p-4 text-sm text-danger">{error}</p>
 		{:else if listing}
-			{#each entries as entry (entry.rel_path)}
+			{#each shown as entry (entry.rel_path)}
 				{#if entry.kind === 'dir'}
 					<div class="flex items-center gap-3 px-4 py-2 hover:bg-surface-2">
 						{#if folders}
 							<input
 								type="checkbox"
 								class="size-4 accent-[var(--color-accent)]"
-								checked={selected.includes(entry.rel_path)}
+								checked={chosen.has(entry.rel_path)}
 								onchange={() => toggle(entry.rel_path)}
 								aria-label={t('sources.selectFolder')}
 							/>
@@ -126,7 +133,7 @@
 							type="checkbox"
 							class="size-4 accent-[var(--color-accent)]"
 							disabled={single && entry.in_library}
-							checked={selected.includes(entry.rel_path)}
+							checked={chosen.has(entry.rel_path)}
 							onchange={() => toggle(entry.rel_path)}
 						/>
 						{#if folders}<FileVideo size={16} class="shrink-0 text-muted" />{:else}<Captions size={16} class="shrink-0 text-muted" />{/if}
@@ -138,6 +145,12 @@
 			{:else}
 				<p class="p-4 text-sm text-muted">{t('common.none')}</p>
 			{/each}
+			{#if entries.length > shown.length}
+				<div class="flex items-center justify-between gap-3 border-t border-line px-4 py-3 text-xs text-muted">
+					{t('sources.limited', { shown: shown.length, total: entries.length })}
+					<Button size="sm" variant="ghost" onclick={() => (limit += PAGE)}>{t('sources.showMore')}</Button>
+				</div>
+			{/if}
 		{/if}
 	</div>
 </div>

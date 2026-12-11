@@ -446,6 +446,8 @@ export const sk: Dictionary = {
 	},
 	sources: {
 		filter: 'Filtrovať v tomto priečinku',
+		limited: 'Zobrazených {shown} z {total} položiek, zvyšok nájdete filtrom.',
+		showMore: 'Zobraziť ďalšie',
 		title: 'Pridať súbory',
 		for: 'Pridať súbory k „{title}“',
 		local: 'Z disku',

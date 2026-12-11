@@ -446,6 +446,8 @@ export const en = {
 	},
 	sources: {
 		filter: 'Filter this folder',
+		limited: 'Showing {shown} of {total} items, filter to find the rest.',
+		showMore: 'Show more',
 		title: 'Add files',
 		for: 'Add files to “{title}”',
 		local: 'From disk',

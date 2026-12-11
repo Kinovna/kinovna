@@ -447,6 +447,8 @@ export const cs: Dictionary = {
 	},
 	sources: {
 		filter: 'Filtrovat v této složce',
+		limited: 'Zobrazeno {shown} z {total} položek, zbytek najdete filtrem.',
+		showMore: 'Zobrazit další',
 		title: 'Přidat soubory',
 		for: 'Přidat soubory k „{title}“',
 		local: 'Z disku',
