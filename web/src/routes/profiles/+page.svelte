@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
-	/** "Who's watching?": account profile choice after sign-in or from the menu. */
+	/** "Who's watching?": account profile choice on app start, after sign-in or from the menu. */
 	const profiles = loadProfiles(session.client);
 	let switching = $state<string | null>(null);
 
