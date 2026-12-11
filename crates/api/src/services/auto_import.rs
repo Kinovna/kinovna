@@ -111,7 +111,7 @@ const SOURCE_FAILURES: u32 = 3;
 /// The candidate's year matches the year from the file. A movie search on TMDB with a year returns movies with
 /// any release in that year (e.g. the Czech one), the main year tends to be earlier (festival):
 /// so a movie may be up to 3 years older. A series matches the year of its first episode exactly.
-fn year_fits(candidate: Option<u16>, year: u16, kind: ItemKind) -> bool {
+pub(crate) fn year_fits(candidate: Option<u16>, year: u16, kind: ItemKind) -> bool {
     match (candidate, kind) {
         // the year in a folder is often the production year (a year before the TMDB release), or the other way round
         // a later Czech release (up to 3 years)

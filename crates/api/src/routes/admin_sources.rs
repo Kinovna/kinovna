@@ -18,6 +18,7 @@ use kinovna_domain::paths::{resolve_in_root, split_rel_path, to_rel_path};
 use kinovna_domain::settings::keys;
 use kinovna_extensions::events::EventPayload;
 use kinovna_extensions::source::ByteRange;
+use kinovna_extensions::types::ItemKind;
 use kinovna_media::analysis::lang;
 use kinovna_media::analysis::summary::{FileSummary, badges};
 use kinovna_media::subtitles::{decode_text, guess_language};
@@ -504,6 +505,28 @@ fn error_message(err: AppError) -> String {
     }
 }
 
+/// A movie file whose name carries a year that does not fit the title (The Hitcher 2007 added to the 1986 title)
+/// is not added: it is a different movie. The tolerance is the one of automatic identification.
+fn check_year(item: &ItemRow, parsed: Option<&kinovna_extensions::parser::ParsedName>) -> AppResult<()> {
+    if item.kind != "movie" {
+        return Ok(());
+    }
+    let title = item.year.and_then(|y| u16::try_from(y).ok());
+    let Some(file) = parsed.and_then(|p| p.year) else {
+        return Ok(());
+    };
+    if title.is_none() || crate::services::auto_import::year_fits(title, file, ItemKind::Movie) {
+        return Ok(());
+    }
+    Err(AppError::field(
+        "year",
+        format!(
+            "the file is a movie from {file}, this title is from {}; add it to the right title",
+            title.unwrap_or_default()
+        ),
+    ))
+}
+
 async fn analyze_inner(
     state: &AppState,
     item: &ItemRow,
@@ -597,6 +620,7 @@ async fn analyze_inner(
         warnings.push("already_in_library".into());
     }
     let parsed = state.extensions().parse_name(&parse_path).await;
+    check_year(item, parsed.as_ref())?;
     let external_tracks = match (&origin, &job.root) {
         (Origin::Local { rel_path, .. }, Some(root)) => find_external(root, rel_path),
         _ => Vec::new(),
@@ -1072,19 +1096,20 @@ pub async fn commit_sources(
                     "preview does not exist or has expired; run the analysis again",
                 )
             })?;
+        let parsed = match &preview.origin {
+            Origin::Local { rel_path, .. } => state.extensions().parse_name(rel_path).await,
+            Origin::Http { url, .. } => state.extensions().parse_name(&url_path(url)).await,
+            Origin::Link { link, .. } => {
+                state
+                    .extensions()
+                    .parse_name(link.file_name.as_deref().unwrap_or_default())
+                    .await
+            }
+        };
+        check_year(item, parsed.as_ref())?;
         let target_id = match src.target_item_id {
             Some(t) => t,
             None => {
-                let parsed = match &preview.origin {
-                    Origin::Local { rel_path, .. } => state.extensions().parse_name(rel_path).await,
-                    Origin::Http { url, .. } => state.extensions().parse_name(&url_path(url)).await,
-                    Origin::Link { link, .. } => {
-                        state
-                            .extensions()
-                            .parse_name(link.file_name.as_deref().unwrap_or_default())
-                            .await
-                    }
-                };
                 suggest_target(item, &episodes, parsed.as_ref())
                     .map(|t| t.item_id)
                     .ok_or_else(|| {
