@@ -11,6 +11,7 @@
 	import ItemActions from '#lib/components/ItemActions.svelte';
 	import ListButtons from '#lib/components/ListButtons.svelte';
 	import WatchedButton from '#lib/components/WatchedButton.svelte';
+	import { chosenSeasons } from '#lib/items.ts';
 	import { LIBRARY_STAFF, PERMISSIONS, errorMessage, formatClock, formatRating, formatRuntime, t, unwrap, type Schemas } from '@kinovna/core';
 	import { Badge, Button, Dialog, EmptyState, MediaBadges, WatchState, confirm, toast } from '@kinovna/ui';
 	import { ArrowLeft, ChevronRight, CircleAlert, FilePlus2, Film, Lock, LockOpen, Pencil, Play, RefreshCw, Replace, RotateCcw, Search, Star, Trash2, Tv } from '@lucide/svelte';
@@ -54,8 +55,11 @@
 			: (item.user_data?.watched ?? false)
 	);
 
+	let currentSeason = $derived(seasons.find((s) => s.id === seasonId));
+
 	async function selectSeason(id: string) {
 		seasonId = id;
+		chosenSeasons.set(item.id, id);
 		try {
 			episodes = await unwrap(session.client.GET('/api/v1/items/{id}/children', { params: { path: { id } } }));
 		} catch (e) {
@@ -272,7 +276,7 @@
 	<ItemCredits cast={item.cast} crew={item.crew} />
 
 	{#if item.kind === 'series' && seasons.length > 0}
-		<div class="mb-5 flex flex-wrap gap-2">
+		<div class="mb-5 flex flex-wrap items-center gap-2">
 			{#each seasons as season (season.id)}
 				<button
 					class={[
@@ -284,6 +288,16 @@
 					{season.title}
 				</button>
 			{/each}
+			{#if currentSeason}
+				<div class="ml-auto flex flex-wrap gap-2">
+					<WatchedButton
+						itemId={currentSeason.id}
+						watched={currentSeason.user_data?.unwatched_count === 0}
+						started={currentSeason.user_data?.started ?? false}
+						scope="season"
+					/>
+				</div>
+			{/if}
 		</div>
 	{/if}
 

@@ -1,3 +1,4 @@
+import { chosenSeasons } from '#lib/items.ts';
 import { session } from '#lib/session.ts';
 import { ApiError, pickSeason, unwrap, type Schemas } from '@kinovna/core';
 import { error } from '@sveltejs/kit';
@@ -21,8 +22,10 @@ export const load: PageLoad = async ({ params, parent, depends }) => {
 		let seasonId: string | null = null;
 		if (item.kind === 'series') {
 			seasons = await children(item.id);
-			// where the user left off (pickSeason), specials only when there is nothing else
-			seasonId = pickSeason(seasons)?.id ?? null;
+			// the season picked before on this page, otherwise where the user left off (pickSeason), specials only
+			// when there is nothing else
+			const chosen = chosenSeasons.get(item.id);
+			seasonId = seasons.find((s) => s.id === chosen)?.id ?? pickSeason(seasons)?.id ?? null;
 			if (seasonId) episodes = await children(seasonId);
 		} else if (item.kind === 'season') {
 			episodes = await children(item.id);

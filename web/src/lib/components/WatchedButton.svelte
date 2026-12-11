@@ -8,8 +8,16 @@
 	/**
 	 * Marks a movie, episode, season or whole series as (un)watched. Started titles (in progress, or
 	 * a series with some episodes watched) also get "Clear progress": positions and watched marks go.
+	 * `scope="season"`: the selected season on a series page (labels name the season).
 	 */
-	let { itemId, watched, started = false }: { itemId: string; watched: boolean; started?: boolean } = $props();
+	let {
+		itemId,
+		watched,
+		started = false,
+		scope = 'item'
+	}: { itemId: string; watched: boolean; started?: boolean; scope?: 'item' | 'season' } = $props();
+
+	let season = $derived(scope === 'season');
 
 	let busy = $state<'toggle' | 'reset' | null>(null);
 
@@ -41,11 +49,11 @@
 
 <Button variant={watched ? 'secondary' : 'ghost'} loading={busy === 'toggle'} onclick={() => run('toggle', !watched)}>
 	{#snippet icon()}{#if watched}<Undo2 size={16} />{:else}<Check size={16} />{/if}{/snippet}
-	{watched ? t('item.markUnwatched') : t('item.markWatched')}
+	{#if season}{watched ? t('item.markSeasonUnwatched') : t('item.markSeasonWatched')}{:else}{watched ? t('item.markUnwatched') : t('item.markWatched')}{/if}
 </Button>
 {#if started && !watched}
 	<Button variant="ghost" loading={busy === 'reset'} onclick={reset}>
 		{#snippet icon()}<Eraser size={16} />{/snippet}
-		{t('item.resetProgress')}
+		{season ? t('item.resetSeasonProgress') : t('item.resetProgress')}
 	</Button>
 {/if}
