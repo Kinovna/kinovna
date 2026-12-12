@@ -71,6 +71,32 @@ async fn search_movies_with_year() {
 }
 
 #[tokio::test]
+async fn japanese_animation_gets_anime_genre() {
+    let server = MockServer::start().await;
+    for (id, language) in [("1", "ja"), ("2", "en")] {
+        Mock::given(path(format!("/3/movie/{id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "title": "Title", "overview": "Overview", "original_language": language,
+                "genres": [{ "id": 16, "name": "Animace" }, { "id": 14, "name": "Fantasy" }]
+            })))
+            .mount(&server)
+            .await;
+    }
+    let tmdb = provider(&server).await;
+    let genres = |id: &str| {
+        let id = ExternalId {
+            provider: "tmdb".into(),
+            kind: ItemKind::Movie,
+            id: id.into(),
+        };
+        let tmdb = &tmdb;
+        async move { tmdb.fetch(&id, &cs()).await.unwrap().genres }
+    };
+    assert_eq!(genres("1").await, ["Animace", "Fantasy", "Anime"]);
+    assert_eq!(genres("2").await, ["Animace", "Fantasy"]);
+}
+
+#[tokio::test]
 async fn movie_overview_falls_back_to_english() {
     let server = MockServer::start().await;
     Mock::given(path("/3/movie/1"))

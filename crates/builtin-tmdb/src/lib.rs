@@ -58,8 +58,15 @@ struct SearchResult {
 
 #[derive(Deserialize, Default)]
 struct Genre {
+    #[serde(default)]
+    id: u32,
     name: String,
 }
+
+/// TMDB genre ID of Animation (the same for movies and series).
+const ANIMATION_GENRE: u32 = 16;
+/// Extra genre for Japanese animation: TMDB has no Anime genre, anime is listed as Animation.
+const ANIME_GENRE: &str = "Anime";
 
 #[derive(Deserialize, Default)]
 struct ExternalIds {
@@ -328,6 +335,18 @@ fn certification_age(country: &str, certification: &str) -> Option<u8> {
 }
 
 impl Details {
+    /// Genre names in the requested language; Japanese animation also gets `Anime`, so the genre
+    /// filter can tell it from other animation.
+    fn genre_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.genres.iter().map(|g| g.name.clone()).collect();
+        let anime = self.original_language.as_deref() == Some("ja")
+            && self.genres.iter().any(|g| g.id == ANIMATION_GENRE);
+        if anime && !names.iter().any(|n| n == ANIME_GENRE) {
+            names.push(ANIME_GENRE.to_owned());
+        }
+        names
+    }
+
     /// Rating and vote count; with no votes the average is 0, which is not a rating.
     fn rating(&self) -> Option<(f32, u32)> {
         match (self.vote_average, self.vote_count) {
@@ -610,7 +629,7 @@ impl TmdbProvider {
             runtime_minutes: primary
                 .runtime
                 .or_else(|| primary.episode_run_time.first().copied()),
-            genres: primary.genres.iter().map(|g| g.name.clone()).collect(),
+            genres: primary.genre_names(),
             other_ids: primary
                 .external_ids
                 .imdb_id
