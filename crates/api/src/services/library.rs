@@ -687,6 +687,9 @@ pub async fn refresh(state: &AppState, item_id: Uuid) -> AppResult<()> {
         return Ok(());
     };
     let Some(id) = refresh_ref(state, &item, kind).await? else {
+        if kind == ItemKind::Series {
+            spawn_frame_stills(state, item.id);
+        }
         return Ok(());
     };
     let meta = fetch_metadata(state, &id).await?;
@@ -781,15 +784,45 @@ async fn download_images(
                     .iter()
                     .find(|e| Some(e.episode_number as i16) == episode.episode_number)
                     .and_then(|e| e.still_url.as_ref());
+                // a frame taken from the video gives way to a still from the source
                 if let Some(url) = still
-                    && !(only_missing && has_image(state, episode.id, "still").await?)
+                    && !(only_missing && has_source_still(state, episode.id).await?)
                 {
                     try_download(state, episode.id, "still", url).await;
                 }
             }
         }
     }
+    if id.kind == ItemKind::Series {
+        frame_stills(state, item_id).await?;
+    }
     Ok(())
+}
+
+/// Episodes the source has no still for get a frame from their video (TMDB has no stills for many
+/// episodes, a copy from Jellyfin had its generated ones).
+async fn frame_stills(state: &AppState, series_id: Uuid) -> AppResult<()> {
+    for season in items::children(state.db(), series_id).await? {
+        for episode in items::children(state.db(), season.id).await? {
+            if let Err(err) = images::frame_still(state, episode.id).await {
+                tracing::warn!(item_id = %episode.id, error = %err, "episode still from the video failed");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Background frame stills of a series that is not refreshed from a source (a copy from another server).
+fn spawn_frame_stills(state: &AppState, series_id: Uuid) {
+    if !state.settings().snapshot().bool(keys::IMAGES_AUTO_DOWNLOAD) {
+        return;
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        if let Err(err) = frame_stills(&state, series_id).await {
+            tracing::warn!(%series_id, error = %err, "episode stills from the video failed");
+        }
+    });
 }
 
 /// One unavailable image (TMDB answers 404 for some) must not stop the download of the others.
@@ -797,6 +830,14 @@ async fn try_download(state: &AppState, item_id: Uuid, kind: &str, url: &str) {
     if let Err(err) = images::download(state, item_id, kind, url).await {
         tracing::warn!(%item_id, kind, url, error = %err, "image download failed");
     }
+}
+
+/// The episode has a still that was not taken from its video.
+async fn has_source_still(state: &AppState, item_id: Uuid) -> AppResult<bool> {
+    Ok(items::images(state.db(), item_id)
+        .await?
+        .iter()
+        .any(|i| i.kind == "still" && !images::is_frame(i)))
 }
 
 async fn has_image(state: &AppState, item_id: Uuid, kind: &str) -> AppResult<bool> {

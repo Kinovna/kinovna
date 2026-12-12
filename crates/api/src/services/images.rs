@@ -188,6 +188,59 @@ pub async fn upload(state: &AppState, item_id: Uuid, kind: &str, bytes: &[u8]) -
     store(state, item_id, kind, bytes, &hash, ext, None).await
 }
 
+/// `source_url` prefix of a still taken from the video (`frame:{file_id}`): a still from the
+/// metadata source replaces it once the source has one.
+pub const FRAME_SOURCE: &str = "frame:";
+
+/// At most this many frame grabs at a time (each decodes a piece of the video).
+static FRAME_GRABS: std::sync::LazyLock<tokio::sync::Semaphore> =
+    std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(2));
+
+/// Whether the image was taken from the video, not downloaded or uploaded.
+pub fn is_frame(image: &ImageRow) -> bool {
+    image
+        .source_url
+        .as_deref()
+        .is_some_and(|u| u.starts_with(FRAME_SOURCE))
+}
+
+/// Episode still from its video (a frame at 15 %) when the item has no still at all. A file that is
+/// not available (missing, unreachable) is skipped. Returns whether a still was stored.
+pub async fn frame_still(state: &AppState, item_id: Uuid) -> AppResult<bool> {
+    if items::images(state.db(), item_id)
+        .await?
+        .iter()
+        .any(|i| i.kind == "still")
+    {
+        return Ok(false);
+    }
+    // SDR before HDR (no tone mapping), the smallest version is the cheapest to decode
+    let files = kinovna_db::files::files_of_items(state.db(), &[item_id]).await?;
+    let Some(file) = files
+        .iter()
+        .rev()
+        .filter(|f| f.status == "ok")
+        .min_by_key(|f| {
+            f.summary
+                .hdr_formats
+                .as_deref()
+                .is_some_and(|h| !h.is_empty())
+        })
+    else {
+        return Ok(false);
+    };
+    let _permit = FRAME_GRABS.acquire().await.map_err(AppError::internal)?;
+    let (input, _registration) = crate::services::playback::ffmpeg_input(state, file, None).await?;
+    let at = kinovna_media::frame::position_ms(file.duration_ms);
+    let bytes = kinovna_media::frame::grab_still(&state.tools().ffmpeg, &input, at)
+        .await
+        .map_err(|e| AppError::Unavailable(format!("cannot take a frame from the video: {e}")))?;
+    let source = format!("{FRAME_SOURCE}{}", file.id);
+    let hash = format!("{:016x}", xxhash_rust::xxh3::xxh3_64(source.as_bytes()));
+    store(state, item_id, "still", &bytes, &hash, "jpg", Some(&source)).await?;
+    Ok(true)
+}
+
 /// Saves the item's image as the main image of the given kind (the previous one is deleted).
 async fn store(
     state: &AppState,

@@ -2,6 +2,7 @@
 //! HLS sessions and sidecars.
 
 pub mod analysis;
+pub mod frame;
 pub mod hls;
 pub mod probe;
 pub mod sidecar;
