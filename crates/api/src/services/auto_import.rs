@@ -93,11 +93,24 @@ fn comparable(title: &str) -> String {
                 .map(|rest| format!("{article} {rest}"))
         })
         .unwrap_or(lower);
-    let plain: String = lower
-        .replace('&', " and ")
-        .nfd()
-        .filter(|c| !unicode_normalization::char::is_combining_mark(*c))
-        .collect();
+    // apostrophes vanish from file names ("Mickey's" → "Mickeys", "L’Arnaqueuse" → "LArnaqueuse"): drop
+    // them instead of splitting the word; letters without a decomposition ("Bølgen") are spelled out
+    let mut plain = String::with_capacity(lower.len());
+    for c in lower.replace('&', " and ").nfd() {
+        match c {
+            '\'' | '’' | '‘' | '`' | '´' | 'ʼ' => {}
+            'ø' => plain.push('o'),
+            'æ' => plain.push_str("ae"),
+            'œ' => plain.push_str("oe"),
+            'ß' => plain.push_str("ss"),
+            'ł' => plain.push('l'),
+            'đ' | 'ð' => plain.push('d'),
+            'þ' => plain.push_str("th"),
+            'ı' => plain.push('i'),
+            c if unicode_normalization::char::is_combining_mark(c) => {}
+            c => plain.push(c),
+        }
+    }
     plain
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
@@ -160,6 +173,43 @@ fn unique_match(
 
 /// Title at a metadata source: (source, ID).
 type Source = (String, String);
+
+/// Source ID written in a folder or file name (Jellyfin/Plex/Radarr convention): `[tmdbid-1535733]`,
+/// `{tmdb-1535733}`, `[imdbid-tt0109830]`, `{imdb-tt0109830}`. The segment nearest to the file wins.
+fn tagged_source(segments: &[&str]) -> Option<Source> {
+    for segment in segments {
+        let lower = segment.to_lowercase();
+        let mut rest = lower.as_str();
+        while let Some(start) = rest.find(['[', '{']) {
+            rest = &rest[start + 1..];
+            let Some(end) = rest.find([']', '}']) else {
+                break;
+            };
+            let tag = rest[..end].trim();
+            rest = &rest[end + 1..];
+            let Some((key, value)) = tag.split_once(['-', '=']) else {
+                continue;
+            };
+            let value = value.trim();
+            match key.trim() {
+                "tmdbid" | "tmdb"
+                    if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) =>
+                {
+                    return Some((TMDB.to_owned(), value.to_owned()));
+                }
+                "imdbid" | "imdb"
+                    if value.len() > 2
+                        && value.starts_with("tt")
+                        && value[2..].bytes().all(|b| b.is_ascii_digit()) =>
+                {
+                    return Some((IMDB.to_owned(), value.to_owned()));
+                }
+                _ => {}
+            }
+        }
+    }
+    None
+}
 
 /// Source of a library title: TMDB, otherwise IMDb, otherwise the metadata source the title was
 /// created from (its ID from the external IDs table).
@@ -275,13 +325,42 @@ impl AutoImport {
         rel_path: &str,
         parsed: &ParsedName,
     ) -> AppResult<Option<Target>> {
+        let dirs = ancestors(rel_path);
+        let name = |path: &'_ str| -> String { path.rsplit('/').next().unwrap_or(path).to_owned() };
+        let episode_file = parsed.season.is_some() || parsed.episode.is_some();
+        // an ID in the name ("Sicko (2025) [tmdbid-1535733]") is unambiguous: a movie by its file or folder,
+        // a series by any folder above the episode
+        let tagged_segments: Vec<String> = if episode_file {
+            dirs.iter().map(|d| name(d)).collect()
+        } else {
+            std::iter::once(name(rel_path))
+                .chain(dirs.first().map(|d| name(d)))
+                .collect()
+        };
+        let tagged_refs: Vec<&str> = tagged_segments.iter().map(String::as_str).collect();
+        let tagged = tagged_source(&tagged_refs)
+            .filter(|(source, _)| state.extensions().metadata_provider(source).is_some());
         if let (Some(season), Some(episode)) = (parsed.season, parsed.episode) {
             if parsed.episode_end.is_some_and(|end| end != episode) {
                 return Ok(None);
             }
+            if let Some(source) = tagged {
+                tracing::info!(
+                    path = rel_path,
+                    source = source.0,
+                    id = source.1,
+                    "series identified by the ID in its folder"
+                );
+                return Ok(Some(Target::Episode {
+                    source,
+                    series_id: None,
+                    season,
+                    episode,
+                }));
+            }
             // series by the nearest folder with a year ("Shows/Dark (2017)/Season 01")
             let mut series_folder = None;
-            for dir in ancestors(rel_path) {
+            for dir in dirs {
                 if let Some(p) = state.extensions().parse_name(dir).await
                     && let Some(year) = p.year
                 {
@@ -300,13 +379,41 @@ impl AutoImport {
                 episode,
             }));
         }
-        let Some(year) = parsed.year.filter(|_| parsed.season.is_none()) else {
+        if parsed.season.is_some() {
+            return Ok(None);
+        }
+        if let Some(source) = tagged {
+            tracing::info!(
+                path = rel_path,
+                source = source.0,
+                id = source.1,
+                "movie identified by the ID in its name"
+            );
+            return Ok(Some(Target::Movie { source }));
+        }
+        let Some(year) = parsed.year else {
             return Ok(None);
         };
-        let found = self
+        if let Some(found) = self
             .identify(state, ItemKind::Movie, &parsed.title, year)
-            .await?;
-        Ok(found.map(|source| Target::Movie { source }))
+            .await?
+        {
+            return Ok(Some(Target::Movie { source: found }));
+        }
+        // release names lose punctuation and letters ("Bolgen.2015…" in "Bølgen (2015)"): the movie
+        // folder with the same year names it properly
+        if let Some(dir) = dirs.first()
+            && let Some(folder) = state.extensions().parse_name(dir).await
+            && folder.year == Some(year)
+            && folder.season.is_none()
+            && comparable(&folder.title) != comparable(&parsed.title)
+            && let Some(found) = self
+                .identify(state, ItemKind::Movie, &folder.title, year)
+                .await?
+        {
+            return Ok(Some(Target::Movie { source: found }));
+        }
+        Ok(None)
     }
 
     async fn identify(
@@ -549,6 +656,42 @@ mod tests {
         );
         assert_eq!(comparable("Slunce, seno, jahody"), "slunce seno jahody");
         assert_ne!(comparable("Dune"), comparable("Dune Part Two"));
+        // release names drop apostrophes and letters like ø (real Found files from production)
+        assert_eq!(
+            comparable("Mickey's Twice Upon a Christmas"),
+            comparable("Mickeys Twice Upon a Christmas")
+        );
+        assert_eq!(comparable("L’Arnaqueuse"), comparable("LArnaqueuse"));
+        assert_eq!(
+            comparable("SCTV: The Greatest Show You've Never Heard Of"),
+            comparable("SCTV The Greatest Show Youve Never Heard Of")
+        );
+        assert_eq!(comparable("Bølgen"), comparable("Bolgen"));
+        assert_eq!(
+            comparable("Smørrebrød Æble Straße"),
+            "smorrebrod aeble strasse"
+        );
+    }
+
+    #[test]
+    fn ids_in_names_identify_the_title() {
+        assert_eq!(
+            tagged_source(&["Sicko.2025.1080p.mkv", "Sicko (2025) [tmdbid-1535733]"]),
+            Some(("tmdb".to_owned(), "1535733".to_owned()))
+        );
+        assert_eq!(
+            tagged_source(&["Dark (2017) {imdb-tt5753856}"]),
+            Some(("imdb".to_owned(), "tt5753856".to_owned()))
+        );
+        assert_eq!(
+            tagged_source(&["X [tmdb=42]"]),
+            Some(("tmdb".to_owned(), "42".to_owned()))
+        );
+        assert_eq!(
+            tagged_source(&["Film (2020) [1080p]", "[tmdbid-abc]"]),
+            None
+        );
+        assert_eq!(tagged_source(&["Film [imdbid-123]"]), None);
     }
 
     #[test]
