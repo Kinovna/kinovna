@@ -507,7 +507,10 @@ fn error_message(err: AppError) -> String {
 
 /// A movie file whose name carries a year that does not fit the title (The Hitcher 2007 added to the 1986 title)
 /// is not added: it is a different movie. The tolerance is the one of automatic identification.
-fn check_year(item: &ItemRow, parsed: Option<&kinovna_extensions::parser::ParsedName>) -> AppResult<()> {
+fn check_year(
+    item: &ItemRow,
+    parsed: Option<&kinovna_extensions::parser::ParsedName>,
+) -> AppResult<()> {
     if item.kind != "movie" {
         return Ok(());
     }
@@ -1109,13 +1112,11 @@ pub async fn commit_sources(
         check_year(item, parsed.as_ref())?;
         let target_id = match src.target_item_id {
             Some(t) => t,
-            None => {
-                suggest_target(item, &episodes, parsed.as_ref())
-                    .map(|t| t.item_id)
-                    .ok_or_else(|| {
-                        AppError::field("target_item_id", "select the episode this file belongs to")
-                    })?
-            }
+            None => suggest_target(item, &episodes, parsed.as_ref())
+                .map(|t| t.item_id)
+                .ok_or_else(|| {
+                    AppError::field("target_item_id", "select the episode this file belongs to")
+                })?,
         };
         let target = check_target(state, item, target_id).await?;
         let file_id = Uuid::now_v7();
