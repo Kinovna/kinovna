@@ -26,7 +26,8 @@ pub const TAG: &str = "profiles";
 /// Most profiles per account (besides the main one).
 const MAX_PROFILES: usize = 10;
 
-/// Content restrictions of a profile: titles above the limit are visible with a lock and play after entering the PIN.
+/// Content restrictions of a profile: titles above the limit are hidden (`hide_locked`) or visible with a lock
+/// and play after entering the PIN.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct RestrictionDto {
     /// Highest age without a lock (`null` = no age restriction).
@@ -40,6 +41,9 @@ pub struct RestrictionDto {
     /// Locked genres (names as in the library, in any language).
     #[serde(default)]
     pub blocked_genres: Vec<String>,
+    /// Locked titles are left out of the library, Home, search and lists (a title unlocked with the PIN is visible).
+    #[serde(default = "yes")]
+    pub hide_locked: bool,
 }
 
 fn yes() -> bool {
@@ -53,6 +57,7 @@ impl From<Restriction> for RestrictionDto {
             allow_unrated: r.allow_unrated,
             block_adult: r.block_adult,
             blocked_genres: r.blocked_genres,
+            hide_locked: r.hide_locked,
         }
     }
 }
@@ -86,6 +91,7 @@ impl RestrictionDto {
             allow_unrated: self.allow_unrated,
             block_adult: self.block_adult,
             blocked_genres: genres,
+            hide_locked: self.hide_locked,
         })
     }
 }
@@ -311,6 +317,7 @@ pub async fn update(
         db::set_restriction(&mut *tx, id, r).await?;
     }
     tx.commit().await?;
+    crate::services::profiles::invalidate(id);
     Ok(Json(account_profile(&state, owner.id, id).await?.into()))
 }
 

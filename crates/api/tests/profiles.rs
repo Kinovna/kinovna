@@ -101,13 +101,13 @@ async fn restricted_profile_unlocks_titles_with_the_account_pin(pool: MySqlPool)
         assert_eq!(res.status, StatusCode::OK, "{}", res.raw);
     }
 
-    // profile Kids: up to 12 years, without adult content
+    // profile Kids: up to 12 years, without adult content, locked titles shown with a lock
     let res = app
         .post(
             "/api/v1/profiles",
             Some(&admin),
             json!({ "name": "Děti", "avatar_color": "#22AA55",
-                    "restriction": { "max_age": 12, "block_adult": true } }),
+                    "restriction": { "max_age": 12, "block_adult": true, "hide_locked": false } }),
         )
         .await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.raw);
@@ -254,6 +254,59 @@ async fn restricted_profile_unlocks_titles_with_the_account_pin(pool: MySqlPool)
     let page = app.get("/api/v1/items?kind=movie", Some(&kids)).await;
     assert!(locked(&page.body).contains(&("Horor".to_owned(), false)));
     assert!(locked(&page.body).contains(&("Erotika".to_owned(), true)));
+
+    // hiding locked titles (#62): the owner turns it on, locked titles leave the listing and the detail,
+    // the title unlocked with the PIN stays
+    let res = app
+        .post(
+            &format!("/api/v1/profiles/{owner_id}/switch"),
+            Some(&kids),
+            json!({}),
+        )
+        .await;
+    let admin = token(&res.body, "access_token");
+    let res = app
+        .call(
+            Method::PUT,
+            &format!("/api/v1/profiles/{kids_id}"),
+            Some(&admin),
+            Some(json!({ "restriction": { "max_age": 12, "block_adult": true, "hide_locked": true } })),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.raw);
+    assert_eq!(res.body["restriction"]["hide_locked"], true);
+    let res = app
+        .post(
+            &format!("/api/v1/profiles/{kids_id}/switch"),
+            Some(&admin),
+            json!({}),
+        )
+        .await;
+    let kids = token(&res.body, "access_token");
+    let page = app.get("/api/v1/items?kind=movie", Some(&kids)).await;
+    assert_eq!(
+        locked(&page.body),
+        vec![("Horor".to_owned(), false), ("Pohádka".to_owned(), false)]
+    );
+    let res = app
+        .get(&format!("/api/v1/items/{adult}"), Some(&kids))
+        .await;
+    assert_eq!(res.status, StatusCode::NOT_FOUND, "{}", res.raw);
+    let res = app.get("/api/v1/items?q=Erotika", Some(&kids)).await;
+    assert_eq!(
+        res.body["items"].as_array().unwrap().len(),
+        0,
+        "{}",
+        res.raw
+    );
+    let res = app
+        .post(
+            &format!("/api/v1/profiles/{owner_id}/switch"),
+            Some(&kids),
+            json!({}),
+        )
+        .await;
+    let admin = token(&res.body, "access_token");
 
     // a profile does not sign in with a password and is not in user management
     let res = app.get("/api/v1/admin/users", Some(&admin)).await;

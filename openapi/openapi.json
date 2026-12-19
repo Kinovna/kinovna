@@ -13706,7 +13706,7 @@
       },
       "RestrictionDto": {
         "type": "object",
-        "description": "Content restrictions of a profile: titles above the limit are visible with a lock and play after entering the PIN.",
+        "description": "Content restrictions of a profile: titles above the limit are hidden (`hide_locked`) or visible with a lock\nand play after entering the PIN.",
         "properties": {
           "allow_unrated": {
             "type": "boolean",
@@ -13722,6 +13722,10 @@
               "type": "string"
             },
             "description": "Locked genres (names as in the library, in any language)."
+          },
+          "hide_locked": {
+            "type": "boolean",
+            "description": "Locked titles are left out of the library, Home, search and lists (a title unlocked with the PIN is visible)."
           },
           "max_age": {
             "type": [

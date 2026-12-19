@@ -88,6 +88,7 @@ fn visibility(r: &RoleRow) -> Visibility {
         locations: r.library_access.as_ref().map(|l| l.0.clone()),
         max_age: r.max_age,
         allow_unrated: r.allow_unrated,
+        hidden_locks: None,
     }
 }
 
@@ -131,6 +132,7 @@ pub async fn of_user(state: &AppState, user_id: Uuid) -> AppResult<Option<(Arc<s
                 locations: Some(Vec::new()),
                 max_age: None,
                 allow_unrated: true,
+                hidden_locks: None,
             }),
         });
     Ok(Some((role, rights)))

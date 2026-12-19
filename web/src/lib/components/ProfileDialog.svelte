@@ -31,6 +31,8 @@
 	// svelte-ignore state_referenced_locally
 	let blockAdult = $state(profile?.restriction.block_adult ?? true);
 	// svelte-ignore state_referenced_locally
+	let hideLocked = $state(profile?.restriction.hide_locked ?? true);
+	// svelte-ignore state_referenced_locally
 	let blockedGenres = $state<string[]>(profile?.restriction.blocked_genres ?? []);
 	let busy = $state(false);
 
@@ -61,6 +63,7 @@
 					max_age: maxAge === NO_LIMIT ? null : Number(maxAge),
 					allow_unrated: allowUnrated,
 					block_adult: blockAdult,
+					hide_locked: hideLocked,
 					blocked_genres: blockedGenres
 				};
 		try {
@@ -135,6 +138,7 @@
 				<SelectField label={t('profiles.maxAge')} options={ageOptions} bind:value={maxAge} />
 				<Switch label={t('profiles.allowUnrated')} hint={t('profiles.allowUnratedHint')} bind:checked={allowUnrated} />
 				<Switch label={t('profiles.blockAdult')} bind:checked={blockAdult} />
+				<Switch label={t('profiles.hideLocked')} hint={t('profiles.hideLockedHint')} bind:checked={hideLocked} />
 				<div class="flex flex-col gap-2">
 					<p class="text-sm font-medium text-text">{t('profiles.blockedGenres')}</p>
 					{#await genres then list}

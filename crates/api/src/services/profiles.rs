@@ -2,10 +2,11 @@
 //! (with attempt limiting) and unlocking a title for a time.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use kinovna_db::profiles::{self as db, ProfileRow, Restriction};
+use kinovna_db::visibility::{HiddenLocks, Visibility};
 use kinovna_domain::auth::{hash_password, verify_password};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -35,6 +36,57 @@ pub async fn restriction(state: &AppState, user_id: Uuid) -> AppResult<Restricti
         .await?
         .map(|p| p.restriction())
         .unwrap_or_default())
+}
+
+/// How long a profile's hiding of locked titles is cached (profile edits invalidate it immediately).
+const HIDDEN_TTL: Duration = Duration::from_secs(60);
+
+/// Restriction of a profile that hides locked titles (`None` = nothing hidden) and when it was loaded.
+type HiddenEntry = (Option<Restriction>, Instant);
+
+static HIDDEN: LazyLock<Mutex<HashMap<Uuid, HiddenEntry>>> = LazyLock::new(Default::default);
+
+/// After a profile's restriction changes or the profile is deleted.
+pub fn invalidate(user_id: Uuid) {
+    HIDDEN.lock().expect("hidden locks").remove(&user_id);
+}
+
+/// Content the user sees: the role's visibility, plus leaving out titles locked by the profile's parental
+/// lock when the profile hides them (#62).
+pub async fn content(
+    state: &AppState,
+    user_id: Uuid,
+    role: Arc<Visibility>,
+) -> AppResult<Arc<Visibility>> {
+    let cached = HIDDEN
+        .lock()
+        .expect("hidden locks")
+        .get(&user_id)
+        .filter(|(_, at)| at.elapsed() < HIDDEN_TTL)
+        .map(|(r, _)| r.clone());
+    let hidden = match cached {
+        Some(r) => r,
+        None => {
+            let r = restriction(state, user_id).await?;
+            let r = (!r.is_none() && r.hide_locked).then_some(r);
+            HIDDEN
+                .lock()
+                .expect("hidden locks")
+                .insert(user_id, (r.clone(), Instant::now()));
+            r
+        }
+    };
+    Ok(match hidden {
+        None => role,
+        Some(restriction) => Arc::new(Visibility {
+            hidden_locks: Some(HiddenLocks {
+                user_id,
+                restriction,
+                now: OffsetDateTime::now_utc(),
+            }),
+            ..(*role).clone()
+        }),
+    })
 }
 
 /// Which of the items are locked in the profile.

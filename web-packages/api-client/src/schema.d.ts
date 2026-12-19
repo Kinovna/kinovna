@@ -4222,7 +4222,10 @@ export interface components {
             /** @description `2160p`, `1080p`…, `null` = unknown. */
             resolution?: string | null;
         };
-        /** @description Content restrictions of a profile: titles above the limit are visible with a lock and play after entering the PIN. */
+        /**
+         * @description Content restrictions of a profile: titles above the limit are hidden (`hide_locked`) or visible with a lock
+         *     and play after entering the PIN.
+         */
         RestrictionDto: {
             /** @description Titles without an age rating have no lock. */
             allow_unrated?: boolean;
@@ -4230,6 +4233,8 @@ export interface components {
             block_adult?: boolean;
             /** @description Locked genres (names as in the library, in any language). */
             blocked_genres?: string[];
+            /** @description Locked titles are left out of the library, Home, search and lists (a title unlocked with the PIN is visible). */
+            hide_locked?: boolean;
             /**
              * Format: int32
              * @description Highest age without a lock (`null` = no age restriction).

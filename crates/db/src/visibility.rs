@@ -7,6 +7,7 @@ use sqlx::{MySql, MySqlExecutor, QueryBuilder};
 use uuid::Uuid;
 
 use crate::items::escape_like;
+use crate::profiles::{Restriction, push_locked};
 
 /// Allowed storage location: a whole root (`path` empty) or a folder in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +44,17 @@ pub struct Visibility {
     pub max_age: Option<u8>,
     /// Titles without a rating may be seen under an age restriction.
     pub allow_unrated: bool,
+    /// Profile that hides titles locked by its parental lock (`None` = locked titles are shown with a lock).
+    pub hidden_locks: Option<HiddenLocks>,
+}
+
+/// Parental lock of a profile whose locked titles are left out (`Restriction::hide_locked`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HiddenLocks {
+    pub user_id: Uuid,
+    pub restriction: Restriction,
+    /// Request time: PIN unlocks valid at this moment make a title visible.
+    pub now: time::OffsetDateTime,
 }
 
 impl Default for Visibility {
@@ -57,11 +69,12 @@ impl Visibility {
             locations: None,
             max_age: None,
             allow_unrated: true,
+            hidden_locks: None,
         }
     }
 
     pub fn is_all(&self) -> bool {
-        self.locations.is_none() && self.max_age.is_none()
+        self.locations.is_none() && self.max_age.is_none() && self.hidden_locks.is_none()
     }
 }
 
@@ -114,6 +127,14 @@ pub fn push_condition(q: &mut QueryBuilder<MySql>, v: &Visibility, alias: &str) 
         .push_bind(if v.allow_unrated { 0u8 } else { u8::MAX })
         .push(") <= ")
         .push_bind(max);
+    }
+    if let Some(h) = &v.hidden_locks {
+        q.push(format!(
+            " AND NOT EXISTS (SELECT 1 FROM media_items vt WHERE vt.id = {} AND ",
+            root_title_sql(alias)
+        ));
+        push_locked(q, "vt", h.user_id, &h.restriction, h.now);
+        q.push(")");
     }
     q.push(")");
 }

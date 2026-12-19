@@ -22,6 +22,8 @@ pub struct Restriction {
     pub block_adult: bool,
     /// Locked genres (in any language of the title).
     pub blocked_genres: Vec<String>,
+    /// Locked titles are left out of listings instead of being shown with a lock.
+    pub hide_locked: bool,
 }
 
 impl Default for Restriction {
@@ -31,6 +33,7 @@ impl Default for Restriction {
             allow_unrated: true,
             block_adult: false,
             blocked_genres: Vec::new(),
+            hide_locked: true,
         }
     }
 }
@@ -54,6 +57,7 @@ pub struct ProfileRow {
     pub allow_unrated: bool,
     pub block_adult: bool,
     pub blocked_genres: Option<Json<Vec<String>>>,
+    pub hide_locked: bool,
     pub created_at: OffsetDateTime,
 }
 
@@ -72,6 +76,7 @@ impl ProfileRow {
                 .as_ref()
                 .map(|g| g.0.clone())
                 .unwrap_or_default(),
+            hide_locked: self.hide_locked,
         }
     }
 
@@ -82,7 +87,7 @@ impl ProfileRow {
 }
 
 const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, max_age, allow_unrated,
-    block_adult, blocked_genres, created_at";
+    block_adult, blocked_genres, hide_locked, created_at";
 
 /// Profile (user) by ID.
 pub async fn get(db: impl MySqlExecutor<'_>, id: Uuid) -> sqlx::Result<Option<ProfileRow>> {
@@ -161,13 +166,14 @@ pub async fn set_restriction(
     r: &Restriction,
 ) -> sqlx::Result<()> {
     sqlx::query(
-        "UPDATE users SET max_age = ?, allow_unrated = ?, block_adult = ?, blocked_genres = ?
-         WHERE id = ?",
+        "UPDATE users SET max_age = ?, allow_unrated = ?, block_adult = ?, blocked_genres = ?,
+         hide_locked = ? WHERE id = ?",
     )
     .bind(r.max_age)
     .bind(r.allow_unrated)
     .bind(r.block_adult)
     .bind((!r.blocked_genres.is_empty()).then_some(Json(&r.blocked_genres)))
+    .bind(r.hide_locked)
     .bind(id)
     .execute(db)
     .await?;
@@ -260,35 +266,51 @@ pub async fn locked_ids(
     for id in ids {
         sep.push_bind(*id);
     }
-    q.push(
-        ") AND NOT EXISTS (SELECT 1 FROM profile_unlocks u
-            WHERE u.media_item_id = t.id AND u.user_id = ",
-    )
+    q.push(") AND ");
+    push_locked(&mut q, "t", user_id, r, now);
+    let locked: Vec<Uuid> = q.build_query_scalar().fetch_all(db).await?;
+    Ok(locked.into_iter().collect())
+}
+
+/// Pushes a condition that title `title` (a movie or series row) is locked for the profile: over the age
+/// limit, adult or with a locked genre, and not unlocked with the PIN. Shared by `locked_ids` and the
+/// listing filter of a profile that hides locked titles (`visibility::push_condition`).
+pub(crate) fn push_locked(
+    q: &mut QueryBuilder<sqlx::MySql>,
+    title: &str,
+    user_id: Uuid,
+    r: &Restriction,
+    now: OffsetDateTime,
+) {
+    q.push(format!(
+        "(NOT EXISTS (SELECT 1 FROM profile_unlocks u
+            WHERE u.media_item_id = {title}.id AND u.user_id = "
+    ))
     .push_bind(user_id)
     .push(" AND u.expires_at > ")
     .push_bind(now)
     .push(") AND (1 = 0");
     if let Some(max) = r.max_age {
-        q.push(" OR COALESCE(t.age_rating, ")
+        q.push(format!(" OR COALESCE({title}.age_rating, "))
             .push_bind(if r.allow_unrated { 0u8 } else { u8::MAX })
             .push(") > ")
             .push_bind(max);
     }
     if r.block_adult {
-        q.push(" OR t.adult");
+        q.push(format!(" OR {title}.adult"));
     }
     if !r.blocked_genres.is_empty() {
         let genres = serde_json::to_string(&r.blocked_genres).unwrap_or_else(|_| "[]".into());
-        q.push(" OR JSON_OVERLAPS(COALESCE(t.genres, '[]'), ")
-            .push_bind(genres.clone())
-            .push(
-                ") OR EXISTS (SELECT 1 FROM media_item_translations tt
-                 WHERE tt.media_item_id = t.id AND JSON_OVERLAPS(COALESCE(tt.genres, '[]'), ",
-            )
-            .push_bind(genres)
-            .push("))");
+        q.push(format!(
+            " OR JSON_OVERLAPS(COALESCE({title}.genres, '[]'), "
+        ))
+        .push_bind(genres.clone())
+        .push(format!(
+            ") OR EXISTS (SELECT 1 FROM media_item_translations tt
+                 WHERE tt.media_item_id = {title}.id AND JSON_OVERLAPS(COALESCE(tt.genres, '[]'), "
+        ))
+        .push_bind(genres)
+        .push("))");
     }
-    q.push(")");
-    let locked: Vec<Uuid> = q.build_query_scalar().fetch_all(db).await?;
-    Ok(locked.into_iter().collect())
+    q.push("))");
 }

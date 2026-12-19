@@ -95,7 +95,7 @@ impl FromRequestParts<AppState> for AuthUser {
             device_id: claims.did,
             role,
             perms: rights.perms,
-            content: rights.content,
+            content: crate::services::profiles::content(state, claims.sub, rights.content).await?,
         })
     }
 }
