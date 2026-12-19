@@ -630,6 +630,15 @@ impl HostApi for StandardHost {
                     .map_err(host_error)
                     .and_then(to_value)
             }
+            h::FILES_SUBTITLE_TEXT => {
+                self.require(plugin_id, permissions::FILES_READ)?;
+                let track: String = arg(&params, "track_ref")?;
+                s.files
+                    .subtitle_text(&track)
+                    .await
+                    .map_err(host_error)
+                    .and_then(to_value)
+            }
             h::TASK_PROGRESS => {
                 let run: Uuid = arg(&params, "run_id")?;
                 let progress: f64 = arg(&params, "progress")?;

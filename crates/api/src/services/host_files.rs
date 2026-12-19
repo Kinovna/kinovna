@@ -16,7 +16,7 @@ use kinovna_domain::paths::{PathError, resolve_in_root, split_rel_path};
 use kinovna_extensions::events::EventPayload;
 use kinovna_extensions::files::{
     ExternalTrackFile, FileContent, FileEntry, FileTarget, FilesHost, LibraryLink, MediaInfo,
-    MediaStream, StorageRoot, UploadTicket,
+    MediaStream, StorageRoot, SubtitleText, UploadTicket,
 };
 use kinovna_extensions::source::SourceStatus;
 use kinovna_extensions::{ExtError, ExtResult, async_trait};
@@ -525,6 +525,18 @@ impl FilesHost for HostFiles {
             id: upload.id,
             path: rel,
             size,
+        })
+    }
+
+    async fn subtitle_text(&self, track_ref: &str) -> ExtResult<SubtitleText> {
+        let track = crate::services::subtitles::TrackRef::parse(track_ref)
+            .ok_or_else(|| ExtError::Invalid(format!("invalid track {track_ref}")))?;
+        let (format, text) = crate::services::subtitles::track_text(&self.0, track)
+            .await
+            .map_err(AppError::into_ext)?;
+        Ok(SubtitleText {
+            format: format.to_owned(),
+            text,
         })
     }
 

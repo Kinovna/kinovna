@@ -10,17 +10,24 @@
 	import RelinkDialog from './RelinkDialog.svelte';
 	import StreamEditDialog from './StreamEditDialog.svelte';
 	import SubtitleSearchDialog from './SubtitleSearchDialog.svelte';
+	import TrackActions from './TrackActions.svelte';
 
 	type Version = Schemas['VersionDto'];
 	type Stream = Schemas['StreamDto'];
 	type External = Schemas['ExternalTrackDto'];
+	type TrackAction = Schemas['TrackActionDto'];
 
 	let {
 		version,
+		itemId,
+		trackActions = [],
 		playHref,
 		onchange
 	}: {
 		version: Version;
+		itemId: string;
+		/** Extension actions on tracks (`capabilities.track_actions`). */
+		trackActions?: TrackAction[];
 		/** Link to play exactly this version (shown when the item has more versions). */
 		playHref?: string;
 		onchange: () => void;
@@ -81,6 +88,15 @@
 			working = null;
 		}
 	}
+
+	/** Track actions applicable to a track of the given kind (text subtitles only where asked). */
+	function actionsFor(kind: string, text: boolean): TrackAction[] {
+		return trackActions.filter((a) => a.kinds.includes(kind) && (!a.text_only || text));
+	}
+
+	/** `emb_<file>_<index>` / `ext_<id>` as the server parses them (UUID without dashes). */
+	const embRef = (s: Stream) => `emb_${version.id.replaceAll('-', '')}_${s.index}`;
+	const extRef = (x: External) => `ext_${x.id.replaceAll('-', '')}`;
 
 	let groups = $derived([
 		{ kind: 'video', label: t('item.video'), icon: Video, streams: version.streams.filter((s) => s.kind === 'video') },
@@ -266,6 +282,15 @@
 											</button>
 										{/if}
 									{/if}
+									{#if group.kind !== 'video'}
+										<TrackActions
+											{itemId}
+											fileId={version.id}
+											trackRef={embRef(s)}
+											actions={actionsFor(group.kind, s.is_text !== false)}
+											ondone={onchange}
+										/>
+									{/if}
 									{#if session.can(PERMISSIONS.libraryEdit) && group.kind !== 'video'}
 										<button
 											class="rounded p-1 text-faint opacity-0 group-hover:opacity-100 hover:text-text focus:opacity-100"
@@ -304,11 +329,18 @@
 				</div>
 				<ul class="flex flex-wrap gap-2">
 					{#each version.external_tracks as x (x.id)}
-						<li class="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 text-sm">
+						<li class="group flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-1.5 text-sm">
 							{#if x.kind === 'audio'}<AudioLines size={14} class="text-faint" />{:else}<Captions size={14} class="text-faint" />{/if}
 							<span class="text-text">{languageName(x.language)}</span>
 							<span class="text-muted">· {x.codec} · {sourceLabel(x)}</span>
 							{#if x.is_forced}<Badge tone="accent">{t('item.forced')}</Badge>{/if}
+							<TrackActions
+								{itemId}
+								fileId={version.id}
+								trackRef={extRef(x)}
+								actions={actionsFor(x.kind, x.is_text)}
+								ondone={onchange}
+							/>
 							{#if session.can(PERMISSIONS.subtitlesUpload)}
 								<button
 									class="rounded p-0.5 text-faint hover:text-danger disabled:opacity-50"

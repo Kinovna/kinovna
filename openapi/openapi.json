@@ -6141,6 +6141,134 @@
         ]
       }
     },
+    "/api/v1/items/{id}/track-actions": {
+      "get": {
+        "tags": [
+          "watch"
+        ],
+        "summary": "Actions that extensions offer on the tracks of the item's versions (e.g. \"Translate subtitles\").",
+        "operationId": "track_actions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrackActionDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/items/{id}/track-actions/{provider}/{action_id}": {
+      "post": {
+        "tags": [
+          "watch"
+        ],
+        "summary": "Runs an extension action on a track (body = the version, the track and the input).",
+        "operationId": "invoke_track_action",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/items/{id}/watched": {
       "post": {
         "tags": [
@@ -10726,7 +10854,8 @@
           "kind",
           "source",
           "codec",
-          "is_forced"
+          "is_forced",
+          "is_text"
         ],
         "properties": {
           "codec": {
@@ -10746,6 +10875,10 @@
           },
           "is_forced": {
             "type": "boolean"
+          },
+          "is_text": {
+            "type": "boolean",
+            "description": "Text subtitles (not pictures like PGS or VobSub); `false` for audio."
           },
           "kind": {
             "type": "string",
@@ -15498,6 +15631,84 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserDto"
+          }
+        }
+      },
+      "TrackActionDto": {
+        "type": "object",
+        "required": [
+          "provider",
+          "id",
+          "label",
+          "kinds",
+          "text_only"
+        ],
+        "properties": {
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "input_schema": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Track kinds the action applies to (`subtitle`, `audio`)."
+          },
+          "label": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "description": "Extension that offers the action."
+          },
+          "text_only": {
+            "type": "boolean",
+            "description": "Only text subtitles."
+          }
+        }
+      },
+      "TrackActionRequest": {
+        "type": "object",
+        "required": [
+          "file_id",
+          "track_ref"
+        ],
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Version (file) of the item."
+          },
+          "input": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Input per the action's `input_schema`.",
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "track_ref": {
+            "type": "string",
+            "description": "`emb_<file>_<index>` or `ext_<id>`."
           }
         }
       },

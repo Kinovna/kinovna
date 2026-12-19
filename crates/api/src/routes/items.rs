@@ -88,6 +88,8 @@ pub struct ExternalTrackDto {
     pub language: Option<String>,
     pub title: Option<String>,
     pub is_forced: bool,
+    /// Text subtitles (not pictures like PGS or VobSub); `false` for audio.
+    pub is_text: bool,
 }
 
 /// Where the version comes from (administrator only). Headers are never returned.
@@ -466,6 +468,8 @@ impl Versions {
                             language: t.language.clone(),
                             title: t.title.clone(),
                             is_forced: t.is_forced,
+                            is_text: t.kind == "subtitle"
+                                && crate::services::subtitles::is_text_codec(&t.codec),
                         })
                         .collect()
                 })

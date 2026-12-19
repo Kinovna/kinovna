@@ -142,6 +142,35 @@ pub async fn render(
     Ok(text)
 }
 
+/// Text subtitles (convertible to WebVTT/ASS), not pictures like PGS or VobSub.
+pub fn is_text_codec(codec: &str) -> bool {
+    text_demuxer(subtitle_format(codec)).is_some()
+}
+
+/// Text of a subtitle track for extensions (`host.files.subtitle_text`): ASS/SSA tracks as ASS
+/// (styles stay), others as WebVTT. Returns the format (`ass`, `vtt`) and the text.
+pub async fn track_text(state: &AppState, track: TrackRef) -> AppResult<(&'static str, String)> {
+    let codec = match track {
+        TrackRef::Embedded { file_id, index } => db_files::streams_of_files(state.db(), &[file_id])
+            .await?
+            .into_iter()
+            .find(|s| s.stream_index == index && s.kind == "subtitle")
+            .map(|s| s.codec),
+        TrackRef::External(id) => db_files::external_track(state.db(), id)
+            .await?
+            .filter(|t| t.kind == "subtitle")
+            .map(|t| t.codec),
+    }
+    .ok_or(AppError::NotFound)?;
+    let output = if matches!(subtitle_format(&codec), "ass" | "ssa") {
+        SubtitleOutput::Ass
+    } else {
+        SubtitleOutput::WebVtt
+    };
+    let text = render(state, track, output).await?;
+    Ok((output.extension(), text))
+}
+
 async fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
     tokio::fs::create_dir_all(path.parent().expect("cache parent"))
         .await

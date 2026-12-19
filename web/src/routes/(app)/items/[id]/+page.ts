@@ -13,9 +13,10 @@ export const load: PageLoad = async ({ params, parent, depends }) => {
 	try {
 		const path = { params: { path: { id: params.id } } };
 		// extension actions are optional: an unavailable extension must not break the page
-		const [item, actions] = await Promise.all([
+		const [item, actions, trackActions] = await Promise.all([
 			unwrap(session.client.GET('/api/v1/items/{id}', path)),
-			unwrap(session.client.GET('/api/v1/items/{id}/actions', path)).catch(() => [])
+			unwrap(session.client.GET('/api/v1/items/{id}/actions', path)).catch(() => []),
+			unwrap(session.client.GET('/api/v1/items/{id}/track-actions', path)).catch(() => [])
 		]);
 		let seasons: Summary[] = [];
 		let episodes: Summary[] = [];
@@ -30,7 +31,7 @@ export const load: PageLoad = async ({ params, parent, depends }) => {
 		} else if (item.kind === 'season') {
 			episodes = await children(item.id);
 		}
-		return { item, seasons, episodes, seasonId, actions };
+		return { item, seasons, episodes, seasonId, actions, trackActions };
 	} catch (e) {
 		if (e instanceof ApiError) error(e.status, e.message);
 		throw e;

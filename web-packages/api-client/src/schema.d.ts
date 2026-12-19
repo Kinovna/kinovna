@@ -1931,6 +1931,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/track-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actions that extensions offer on the tracks of the item's versions (e.g. "Translate subtitles"). */
+        get: operations["track_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/items/{id}/track-actions/{provider}/{action_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Runs an extension action on a track (body = the version, the track and the input). */
+        post: operations["invoke_track_action"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/watched": {
         parameters: {
             query?: never;
@@ -3224,6 +3258,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             is_forced: boolean;
+            /** @description Text subtitles (not pictures like PGS or VobSub); `false` for audio. */
+            is_text: boolean;
             /** @description `subtitle` or `audio` */
             kind: string;
             language?: string | null;
@@ -4800,6 +4836,33 @@ export interface components {
             refresh_token: string;
             token_type: string;
             user: components["schemas"]["UserDto"];
+        };
+        TrackActionDto: {
+            icon?: string | null;
+            id: string;
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Track kinds the action applies to (`subtitle`, `audio`). */
+            kinds: string[];
+            label: string;
+            /** @description Extension that offers the action. */
+            provider: string;
+            /** @description Only text subtitles. */
+            text_only: boolean;
+        };
+        TrackActionRequest: {
+            /**
+             * Format: uuid
+             * @description Version (file) of the item.
+             */
+            file_id: string;
+            /** @description Input per the action's `input_schema`. */
+            input?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description `emb_<file>_<index>` or `ext_<id>`. */
+            track_ref: string;
         };
         TrackPreferences: {
             /** @description Audio languages in order (ISO 639-2, e.g. `cze`, `eng`); empty = the interface language. */
@@ -9208,6 +9271,78 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    track_actions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackActionDto"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    invoke_track_action: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                provider: string;
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackActionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResultDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

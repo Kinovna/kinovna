@@ -346,7 +346,7 @@
 		<h2 class="mb-4 text-lg font-semibold">{t('item.versions')}</h2>
 		<div class="flex flex-col gap-4">
 			{#each item.versions as version (version.id)}
-				<VersionCard {version} playHref={item.versions.length > 1 ? `/watch/${item.id}?file=${version.id}` : undefined} onchange={() => invalidateAll()} />
+				<VersionCard {version} itemId={item.id} trackActions={data.trackActions} playHref={item.versions.length > 1 ? `/watch/${item.id}?file=${version.id}` : undefined} onchange={() => invalidateAll()} />
 			{:else}
 				<EmptyState title={t('item.noVersions')} message={t('item.noVersionsHint')}>
 					{#if session.can(PERMISSIONS.libraryAdd)}<Button variant="primary" href="/items/{item.id}/sources">{t('item.addSources')}</Button>{/if}

@@ -277,6 +277,8 @@ fn v1_router() -> OpenApiRouter<AppState> {
         .routes(routes!(watch::home_layout, watch::set_home_layout))
         .routes(routes!(watch::item_actions))
         .routes(routes!(watch::invoke_action))
+        .routes(routes!(watch::track_actions))
+        .routes(routes!(watch::invoke_track_action))
         .routes(routes!(events::events))
         .routes(routes!(lists::my_lists, lists::create_list))
         .routes(routes!(

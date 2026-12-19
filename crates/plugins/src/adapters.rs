@@ -23,7 +23,8 @@ use kinovna_extensions::subtitle::{SubtitleCandidate, SubtitleFile, SubtitleProv
 use kinovna_extensions::tasks::{ScheduledTask, TaskOutcome};
 use kinovna_extensions::types::{ExternalId, FileRef, ItemKind, ItemRef, Lang, UserCtx};
 use kinovna_extensions::ui::{
-    ActionResult, HomeBlockProvider, ItemActionProvider, UiAction, UiBlock,
+    ActionResult, HomeBlockProvider, ItemActionProvider, TrackAction, TrackTarget, UiAction,
+    UiBlock,
 };
 use kinovna_extensions::{
     DEFAULT_CALL_TIMEOUT, ExtError, ExtResult, PluginExtensions, PluginPermission,
@@ -107,6 +108,10 @@ impl HomeBlockProvider for Home {
 
 struct Actions {
     process: Arc<PluginProcess>,
+    /// `capabilities.item_actions`
+    items: bool,
+    /// `capabilities.track_actions`
+    tracks: bool,
 }
 
 #[async_trait]
@@ -115,6 +120,9 @@ impl ItemActionProvider for Actions {
         &self.process.id
     }
     async fn actions(&self, ctx: &UserCtx, item: &ItemRef) -> ExtResult<Vec<UiAction>> {
+        if !self.items {
+            return Ok(Vec::new());
+        }
         call(
             &self.process,
             methods::ITEM_ACTIONS,
@@ -134,6 +142,34 @@ impl ItemActionProvider for Actions {
             &self.process,
             methods::INVOKE_ACTION,
             json!({ "ctx": ctx, "action_id": action_id, "item": item, "input": input }),
+            DEFAULT_CALL_TIMEOUT,
+        )
+        .await
+    }
+    async fn track_actions(&self, ctx: &UserCtx, item: &ItemRef) -> ExtResult<Vec<TrackAction>> {
+        if !self.tracks {
+            return Ok(Vec::new());
+        }
+        call(
+            &self.process,
+            methods::TRACK_ACTIONS,
+            json!({ "ctx": ctx, "item": item }),
+            DEFAULT_CALL_TIMEOUT,
+        )
+        .await
+    }
+    async fn invoke_track(
+        &self,
+        ctx: &UserCtx,
+        action_id: &str,
+        item: &ItemRef,
+        track: &TrackTarget,
+        input: Value,
+    ) -> ExtResult<ActionResult> {
+        call(
+            &self.process,
+            methods::INVOKE_TRACK_ACTION,
+            json!({ "ctx": ctx, "action_id": action_id, "item": item, "track": track, "input": input }),
             DEFAULT_CALL_TIMEOUT,
         )
         .await
@@ -567,6 +603,7 @@ pub fn extensions(
     let user_facing = !info.user_settings.is_empty()
         || caps.account_link
         || caps.item_actions
+        || caps.track_actions
         || caps.home_blocks.is_some()
         || !caps.pages.is_empty();
     let permission = |key: String, title: String, description: String| PluginPermission {
@@ -608,9 +645,11 @@ pub fn extensions(
             order,
         }));
     }
-    if caps.item_actions {
+    if caps.item_actions || caps.track_actions {
         ext.item_actions.push(Arc::new(Actions {
             process: Arc::clone(process),
+            items: caps.item_actions,
+            tracks: caps.track_actions,
         }));
     }
     if caps.resume {

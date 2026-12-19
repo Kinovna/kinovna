@@ -8,7 +8,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use kinovna_db::items::{self, ItemRow};
 use kinovna_domain::permissions::plugin_use;
-use kinovna_extensions::ui::UI_VERSION;
+use kinovna_extensions::ui::{TrackTarget, UI_VERSION};
 use kinovna_extensions::with_timeout;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -330,4 +330,200 @@ pub async fn invoke_action(
         }));
     }
     Err(AppError::NotFound)
+}
+
+// ---------- actions on version tracks (`capabilities.track_actions`) ----------
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TrackActionDto {
+    /// Extension that offers the action.
+    pub provider: String,
+    pub id: String,
+    pub label: String,
+    pub icon: Option<String>,
+    #[schema(value_type = Option<HashMap<String, serde_json::Value>>)]
+    pub input_schema: Option<Value>,
+    /// Track kinds the action applies to (`subtitle`, `audio`).
+    pub kinds: Vec<String>,
+    /// Only text subtitles.
+    pub text_only: bool,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct TrackActionRequest {
+    /// Version (file) of the item.
+    pub file_id: Uuid,
+    /// `emb_<file>_<index>` or `ext_<id>`.
+    pub track_ref: String,
+    /// Input per the action's `input_schema`.
+    #[serde(default)]
+    #[schema(value_type = Option<HashMap<String, serde_json::Value>>)]
+    pub input: Option<Value>,
+}
+
+/// Actions that extensions offer on the tracks of the item's versions (e.g. "Translate subtitles").
+#[utoipa::path(
+    get,
+    path = "/items/{id}/track-actions",
+    tag = TAG,
+    security(("bearer" = [])),
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = Vec<TrackActionDto>), (status = 404, body = Problem))
+)]
+pub async fn track_actions(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<Vec<TrackActionDto>>> {
+    let item = item_ref(&state, &load(&state, id).await?).await?;
+    let ctx = auth.ctx(&state).await?;
+    let mut out = Vec::new();
+    for provider in state
+        .extensions()
+        .item_action_providers_where(|plugin| auth.can(&plugin_use(plugin)))
+    {
+        match with_timeout(
+            kinovna_extensions::DEFAULT_CALL_TIMEOUT,
+            provider.track_actions(&ctx, &item),
+        )
+        .await
+        {
+            Ok(actions) => out.extend(actions.into_iter().map(|a| TrackActionDto {
+                provider: provider.id().to_owned(),
+                id: a.action.id,
+                label: a.action.label,
+                icon: a.action.icon,
+                input_schema: a.action.input_schema.map(|s| s.0),
+                kinds: a.kinds,
+                text_only: a.text_only,
+            })),
+            Err(err) => {
+                tracing::warn!(provider = provider.id(), error = %err, "track actions failed")
+            }
+        }
+    }
+    Ok(Json(out))
+}
+
+/// The track of a version of the item (embedded stream or external track).
+async fn track_target(
+    state: &AppState,
+    item_id: Uuid,
+    req: &TrackActionRequest,
+) -> AppResult<TrackTarget> {
+    use crate::services::subtitles::TrackRef;
+    use crate::services::subtitles::is_text_codec;
+    use kinovna_db::files as db_files;
+
+    let file = db_files::file(state.db(), req.file_id)
+        .await?
+        .filter(|f| f.media_item_id == item_id)
+        .ok_or(AppError::NotFound)?;
+    let track = TrackRef::parse(&req.track_ref).ok_or(AppError::NotFound)?;
+    let (kind, external, language, codec, title, forced, sdh) = match track {
+        TrackRef::Embedded { file_id, index } if file_id == file.id => {
+            let s = db_files::streams_of_files(state.db(), &[file.id])
+                .await?
+                .into_iter()
+                .find(|s| s.stream_index == index && s.kind != "video")
+                .ok_or(AppError::NotFound)?;
+            (
+                s.kind,
+                false,
+                s.language,
+                s.codec,
+                s.title,
+                s.is_forced,
+                s.is_sdh,
+            )
+        }
+        TrackRef::External(track_id) => {
+            let t = db_files::external_track(state.db(), track_id)
+                .await?
+                .filter(|t| t.media_file_id == file.id)
+                .ok_or(AppError::NotFound)?;
+            (
+                t.kind,
+                true,
+                t.language,
+                t.codec,
+                t.title,
+                t.is_forced,
+                false,
+            )
+        }
+        TrackRef::Embedded { .. } => return Err(AppError::NotFound),
+    };
+    Ok(TrackTarget {
+        file_id: file.id,
+        track_ref: track.to_string(),
+        text: kind == "subtitle" && is_text_codec(&codec),
+        kind,
+        external,
+        language,
+        codec,
+        title,
+        forced,
+        sdh,
+        root_id: file.root_id,
+        rel_path: file.rel_path,
+    })
+}
+
+/// Runs an extension action on a track (body = the version, the track and the input).
+#[utoipa::path(
+    post,
+    path = "/items/{id}/track-actions/{provider}/{action_id}",
+    tag = TAG,
+    security(("bearer" = [])),
+    params(("id" = Uuid, Path), ("provider" = String, Path), ("action_id" = String, Path)),
+    request_body = TrackActionRequest,
+    responses((status = 200, body = ActionResultDto), (status = 404, body = Problem), (status = 503, body = Problem))
+)]
+pub async fn invoke_track_action(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path((id, provider_id, action_id)): Path<(Uuid, String, String)>,
+    Json(req): Json<TrackActionRequest>,
+) -> AppResult<Json<ActionResultDto>> {
+    let item = item_ref(&state, &load(&state, id).await?).await?;
+    let ctx = auth.ctx(&state).await?;
+    let track = track_target(&state, id, &req).await?;
+    let provider = state
+        .extensions()
+        .item_action_providers_where(|plugin| auth.can(&plugin_use(plugin)))
+        .into_iter()
+        .find(|p| p.id() == provider_id)
+        .ok_or(AppError::NotFound)?;
+    let offered = with_timeout(
+        kinovna_extensions::DEFAULT_CALL_TIMEOUT,
+        provider.track_actions(&ctx, &item),
+    )
+    .await
+    .unwrap_or_default();
+    let action = offered
+        .iter()
+        .find(|a| a.action.id == action_id)
+        .ok_or(AppError::NotFound)?;
+    if !action.kinds.contains(&track.kind) || (action.text_only && !track.text) {
+        return Err(AppError::BadRequest(
+            "the action does not apply to this track".into(),
+        ));
+    }
+    let result = with_timeout(
+        kinovna_extensions::DEFAULT_CALL_TIMEOUT,
+        provider.invoke_track(
+            &ctx,
+            &action_id,
+            &item,
+            &track,
+            req.input.unwrap_or(Value::Null),
+        ),
+    )
+    .await
+    .map_err(|e| AppError::Unavailable(e.to_string()))?;
+    Ok(Json(ActionResultDto {
+        message: result.message,
+        refresh: result.refresh,
+    }))
 }
