@@ -208,7 +208,7 @@ async fn tmdb_movie_with_local_source(pool: MySqlPool) {
     assert_eq!(v["label"], "Testovací verze");
     assert_eq!(
         v["badges"],
-        json!(["SD", "EAC3 5.1", "CZ audio", "CZ subtitles"])
+        json!(["SD", "EAC3 5.1", "CZ · EN audio", "CZ subtitles"])
     );
     assert_eq!(v["streams"].as_array().unwrap().len(), 4);
     assert_eq!(v["external_tracks"][0]["is_forced"], true);

@@ -5159,7 +5159,7 @@ export interface components {
             /** Format: date-time */
             added_at: string;
             audio_languages: string[];
-            /** @description E.g. `["4K", "DV P8", "HDR10+", "TrueHD Atmos 7.1", "CZ audio"]`. */
+            /** @description E.g. `["4K", "DV P8", "HDR10+", "TrueHD Atmos 7.1", "CZ · EN audio"]`. */
             badges: string[];
             best_audio?: string | null;
             /** Format: int64 */

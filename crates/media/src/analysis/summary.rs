@@ -145,7 +145,7 @@ pub fn summarize(streams: &[StreamInfo], chapters_count: i16) -> FileSummary {
     }
 }
 
-/// Version badges, e.g. `["4K", "DV P8", "HDR10+", "TrueHD Atmos 7.1", "CZ audio", "CZ subtitles"]`.
+/// Version badges, e.g. `["4K", "DV P8", "HDR10+", "TrueHD Atmos 7.1", "CZ · EN audio", "CZ · SK · EN subtitles"]`.
 pub fn badges(summary: &FileSummary) -> Vec<String> {
     let mut out = Vec::new();
     if let Some(class) = &summary.resolution_class {
@@ -178,13 +178,23 @@ pub fn badges(summary: &FileSummary) -> Vec<String> {
     if let Some(audio) = &summary.best_audio {
         out.push(audio.clone());
     }
-    if summary.audio_languages.iter().any(|l| l == "cze") {
-        out.push("CZ audio".into());
-    }
-    if summary.subtitle_languages.iter().any(|l| l == "cze") {
-        out.push("CZ subtitles".into());
-    }
+    out.extend(languages_badge(&summary.audio_languages, "audio"));
+    out.extend(languages_badge(&summary.subtitle_languages, "subtitles"));
     out
+}
+
+/// Languages listed in badges, in display order; others are only in the version's track list.
+const BADGE_LANGUAGES: [(&str, &str); 3] = [("cze", "CZ"), ("slo", "SK"), ("eng", "EN")];
+
+/// All main languages of the tracks in one badge (`CZ · SK · EN audio`), so it is clear without opening
+/// the tracks which of them the version has, not only whether it has Czech (#55).
+fn languages_badge(languages: &[String], kind: &str) -> Option<String> {
+    let found: Vec<&str> = BADGE_LANGUAGES
+        .iter()
+        .filter(|(code, _)| languages.iter().any(|l| l == code))
+        .map(|(_, label)| *label)
+        .collect();
+    (!found.is_empty()).then(|| format!("{} {kind}", found.join(" · ")))
 }
 
 #[cfg(test)]

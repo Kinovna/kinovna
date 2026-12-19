@@ -100,8 +100,8 @@ fn uhd_remux_with_dolby_vision_profile_7_fel() {
             "4K",
             "DV P7",
             "TrueHD Atmos 7.1",
-            "CZ audio",
-            "CZ subtitles"
+            "CZ · EN audio",
+            "CZ · EN subtitles"
         ]
     );
 }
@@ -138,8 +138,8 @@ fn webdl_with_dv_profile_8_and_hdr10plus() {
             "DV P8",
             "HDR10+",
             "EAC3 Atmos 5.1",
-            "CZ audio",
-            "CZ subtitles"
+            "CZ · EN audio",
+            "CZ · EN subtitles"
         ]
     );
 }
@@ -165,7 +165,10 @@ fn bluray_ts_with_dtsx_pairs_by_type_order() {
     assert!(summary.has_dtsx);
     assert_eq!(summary.best_audio.as_deref(), Some("DTS:X 7.1"));
     assert_eq!(summary::audio_format_name(hra), "DTS-HD HRA 5.1");
-    assert_eq!(badges(&summary), ["1080p", "DTS:X 7.1", "CZ subtitles"]);
+    assert_eq!(
+        badges(&summary),
+        ["1080p", "DTS:X 7.1", "SK · EN audio", "CZ subtitles"]
+    );
 }
 
 #[test]

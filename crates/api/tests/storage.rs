@@ -297,7 +297,7 @@ async fn encrypted_file_analyzes_like_original(pool: MySqlPool) {
     assert_eq!(original.body["streams"].as_array().unwrap().len(), 4);
     assert_eq!(
         original.body["badges"],
-        json!(["SD", "EAC3 5.1", "CZ audio", "CZ subtitles"])
+        json!(["SD", "EAC3 5.1", "CZ · EN audio", "CZ subtitles"])
     );
 
     // without a transformation the encrypted file cannot be read
@@ -441,7 +441,7 @@ async fn encrypted_file_analyzes_like_original(pool: MySqlPool) {
     assert_eq!(summary.audio_languages.0, ["cze", "eng"]);
     assert_eq!(
         badges(&probe.summary),
-        ["SD", "EAC3 5.1", "CZ audio", "CZ subtitles"]
+        ["SD", "EAC3 5.1", "CZ · EN audio", "CZ subtitles"]
     );
 
     // the file is now in the library

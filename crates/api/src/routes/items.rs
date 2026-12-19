@@ -127,7 +127,7 @@ pub struct VersionDto {
     pub best_audio: Option<String>,
     pub audio_languages: Vec<String>,
     pub subtitle_languages: Vec<String>,
-    /// E.g. `["4K", "DV P8", "HDR10+", "TrueHD Atmos 7.1", "CZ audio"]`.
+    /// E.g. `["4K", "DV P8", "HDR10+", "TrueHD Atmos 7.1", "CZ · EN audio"]`.
     pub badges: Vec<String>,
     pub streams: Vec<StreamDto>,
     pub external_tracks: Vec<ExternalTrackDto>,
