@@ -3,8 +3,10 @@
 //! in a restricted profile is unlocked by the account PIN.
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use kinovna_db::profiles::{self as db, NewProfile, ProfileRow, Restriction};
 use kinovna_db::{devices, users};
 use kinovna_domain::auth::verify_password;
@@ -17,6 +19,7 @@ use uuid::Uuid;
 use crate::auth::AuthUser;
 use crate::dto::TokenResponse;
 use crate::error::{AppError, AppResult, Problem};
+use crate::services::avatars;
 use crate::services::profiles as svc;
 use crate::services::sessions::issue_tokens;
 use crate::state::AppState;
@@ -103,6 +106,8 @@ pub struct ProfileDto {
     pub name: String,
     /// Avatar color (`#rrggbb`), `null` = default.
     pub avatar_color: Option<String>,
+    /// Profile picture (`/api/v1/avatars/…`), `null` = the color circle with the initial.
+    pub avatar_url: Option<String>,
     /// Main user of the account (manages profiles and the PIN, has no restrictions).
     pub owner: bool,
     /// The profile has content restrictions (parental lock).
@@ -117,6 +122,7 @@ impl From<ProfileRow> for ProfileDto {
             name: profile_name(&p),
             id: p.id,
             avatar_color: p.avatar_color,
+            avatar_url: p.avatar_image.as_deref().map(avatars::url),
             owner: p.owner_id.is_none(),
             restricted: !restriction.is_none(),
             restriction: restriction.into(),
@@ -345,7 +351,84 @@ pub async fn delete(
     }
     users::delete(state.db(), id).await?;
     state.roles().invalidate_user(id);
+    avatars::remove(&state, profile.avatar_image.as_deref()).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Profile picture upload (request body = JPEG, PNG, WebP…; main user only, #63). The image is cropped
+/// to a square; it replaces the color circle on every device.
+#[utoipa::path(
+    put,
+    path = "/profiles/{id}/avatar",
+    operation_id = "set_profile_avatar",
+    tag = TAG,
+    security(("bearer" = [])),
+    params(("id" = Uuid, Path)),
+    request_body(content = Vec<u8>, content_type = "image/*"),
+    responses((status = 200, body = ProfileDto), (status = 403, body = Problem), (status = 404, body = Problem), (status = 422, body = Problem))
+)]
+pub async fn set_avatar(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+    body: Bytes,
+) -> AppResult<Json<ProfileDto>> {
+    let owner = require_owner(&state, &auth).await?;
+    let profile = account_profile(&state, owner.id, id).await?;
+    let token = avatars::store(&state, &body).await?;
+    db::set_avatar_image(state.db(), id, Some(&token)).await?;
+    avatars::remove(&state, profile.avatar_image.as_deref()).await;
+    Ok(Json(account_profile(&state, owner.id, id).await?.into()))
+}
+
+/// Removes the profile picture (back to the color circle; main user only).
+#[utoipa::path(
+    delete,
+    path = "/profiles/{id}/avatar",
+    operation_id = "delete_profile_avatar",
+    tag = TAG,
+    security(("bearer" = [])),
+    params(("id" = Uuid, Path)),
+    responses((status = 200, body = ProfileDto), (status = 403, body = Problem), (status = 404, body = Problem))
+)]
+pub async fn delete_avatar(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<ProfileDto>> {
+    let owner = require_owner(&state, &auth).await?;
+    let profile = account_profile(&state, owner.id, id).await?;
+    db::set_avatar_image(state.db(), id, None).await?;
+    avatars::remove(&state, profile.avatar_image.as_deref()).await;
+    Ok(Json(account_profile(&state, owner.id, id).await?.into()))
+}
+
+/// Profile picture (WebP). Public: the random token in the address is the access, a new picture gets
+/// a new address, so it is cached forever.
+#[utoipa::path(
+    get,
+    path = "/avatars/{token}",
+    operation_id = "profile_avatar",
+    tag = TAG,
+    params(("token" = String, Path)),
+    responses((status = 200, description = "Image (WebP)"), (status = 404, body = Problem))
+)]
+pub async fn avatar(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+) -> AppResult<Response> {
+    let path = avatars::path(&state, &token).ok_or(AppError::NotFound)?;
+    let bytes = tokio::fs::read(&path)
+        .await
+        .map_err(|_| AppError::NotFound)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/webp"),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        ],
+        bytes,
+    )
+        .into_response())
 }
 
 /// Switches a device to another account profile: the device moves to the profile and receives its tokens

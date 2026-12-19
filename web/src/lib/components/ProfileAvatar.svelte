@@ -2,12 +2,12 @@
 	import { profileColor } from '@kinovna/core';
 	import { Lock } from '@lucide/svelte';
 
-	/** Round avatar of a profile: initial on the profile colour, a lock for a restricted profile. */
+	/** Round avatar of a profile: its picture, otherwise the initial on the profile colour; a lock for a restricted profile. */
 	let {
 		profile,
 		size = 'md'
 	}: {
-		profile: { id: string; name: string; avatar_color?: string | null; restricted?: boolean };
+		profile: { id: string; name: string; avatar_color?: string | null; avatar_url?: string | null; restricted?: boolean };
 		size?: 'sm' | 'md' | 'xl';
 	} = $props();
 </script>
@@ -19,7 +19,11 @@
 	]}
 	style:background-color={profileColor(profile)}
 >
-	{profile.name.slice(0, 1)}
+	{#if profile.avatar_url}
+		<img src={profile.avatar_url} alt="" class="size-full rounded-full object-cover" />
+	{:else}
+		{profile.name.slice(0, 1)}
+	{/if}
 	{#if profile.restricted}
 		<span
 			class={[

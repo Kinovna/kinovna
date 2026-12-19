@@ -14,6 +14,8 @@ pub struct UserRow {
     pub display_name: Option<String>,
     /// Profile avatar color (`#rrggbb`).
     pub avatar_color: Option<String>,
+    /// Token of the profile picture (`images/avatars/<token>.webp`), `None` = the color circle.
+    pub avatar_image: Option<String>,
     pub password_hash: String,
     pub role: String,
     pub created_at: OffsetDateTime,
@@ -26,7 +28,7 @@ pub struct UserRow {
     pub language: Option<String>,
 }
 
-const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, password_hash, role, created_at, disabled, approval_pending, access_until, language";
+const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, avatar_image, password_hash, role, created_at, disabled, approval_pending, access_until, language";
 
 pub async fn count(db: impl MySqlExecutor<'_>) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT COUNT(*) FROM users")

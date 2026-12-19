@@ -1,6 +1,7 @@
 pub mod access;
 pub mod analysis;
 pub mod auto_import;
+pub mod avatars;
 pub mod checks;
 pub mod client_releases;
 pub mod events;

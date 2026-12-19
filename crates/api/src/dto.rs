@@ -94,6 +94,8 @@ pub struct UserDto {
     pub display_name: String,
     /// Profile avatar color (`#rrggbb`).
     pub avatar_color: Option<String>,
+    /// Profile picture (`/api/v1/avatars/…`), `null` = the color circle with the initial.
+    pub avatar_url: Option<String>,
     /// Access until (subscription); `null` = unrestricted.
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime)]
@@ -142,6 +144,7 @@ impl From<UserRow> for UserDto {
             display_name: u.display_name.clone().unwrap_or_else(|| u.username.clone()),
             owner_id: u.owner_id,
             avatar_color: u.avatar_color,
+            avatar_url: u.avatar_image.as_deref().map(crate::services::avatars::url),
             id: u.id,
             role: u.role,
             username: u.username,

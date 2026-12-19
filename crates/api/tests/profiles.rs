@@ -312,3 +312,67 @@ async fn restricted_profile_unlocks_titles_with_the_account_pin(pool: MySqlPool)
     let res = app.get("/api/v1/admin/users", Some(&admin)).await;
     assert!(res.status != StatusCode::OK || res.body.as_array().unwrap().len() == 1);
 }
+
+#[sqlx::test(migrator = "kinovna_db::MIGRATOR")]
+async fn profile_picture_replaces_the_color_circle(pool: MySqlPool) {
+    let app = TestApp::new(pool).await;
+    let admin_tokens = app.setup_admin().await;
+    let admin = token(&admin_tokens, "access_token");
+    let res = app
+        .post("/api/v1/profiles", Some(&admin), json!({ "name": "Děti" }))
+        .await;
+    let kids_id = res.body["id"].as_str().unwrap().to_owned();
+    assert!(res.body["avatar_url"].is_null());
+
+    // a landscape picture is cropped to a square
+    let img = image::RgbImage::from_fn(60, 40, |x, y| {
+        image::Rgb([(x * 4) as u8, (y * 6) as u8, 90])
+    });
+    let mut png = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let res = app
+        .send_bytes(
+            Method::PUT,
+            &format!("/api/v1/profiles/{kids_id}/avatar"),
+            &admin,
+            "image/png",
+            png.into_inner(),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.raw);
+    let url = res.body["avatar_url"].as_str().unwrap().to_owned();
+    assert!(url.starts_with("/api/v1/avatars/"), "{url}");
+
+    // served without sign-in, as a square WebP
+    let (status, headers, bytes) = app.raw(Method::GET, &url, &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["content-type"], "image/webp");
+    let decoded = image::load_from_memory(&bytes).unwrap();
+    assert_eq!((decoded.width(), decoded.height()), (40, 40));
+    let list = app.get("/api/v1/profiles", Some(&admin)).await;
+    assert_eq!(list.body["profiles"][1]["avatar_url"], url.as_str());
+
+    // not an image → 422; removing → back to the color circle, the old address is gone
+    let res = app
+        .send_bytes(
+            Method::PUT,
+            &format!("/api/v1/profiles/{kids_id}/avatar"),
+            &admin,
+            "image/png",
+            b"not an image".to_vec(),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", res.raw);
+    let res = app
+        .call(
+            Method::DELETE,
+            &format!("/api/v1/profiles/{kids_id}/avatar"),
+            Some(&admin),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.raw);
+    assert!(res.body["avatar_url"].is_null());
+    let (status, _, _) = app.raw(Method::GET, &url, &[]).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

@@ -94,6 +94,7 @@ fn v1_router() -> OpenApiRouter<AppState> {
     let uploads = OpenApiRouter::new()
         .routes(routes!(admin_items::upload_image))
         .routes(routes!(subtitles::upload_subtitle))
+        .routes(routes!(profiles::set_avatar, profiles::delete_avatar))
         .layer(DefaultBodyLimit::max(26 * 1024 * 1024));
     // plugin packages are executable files
     let packages = OpenApiRouter::new()
@@ -161,6 +162,7 @@ fn v1_router() -> OpenApiRouter<AppState> {
         .routes(routes!(profiles::switch))
         .routes(routes!(profiles::set_pin))
         .routes(routes!(profiles::unlock))
+        .routes(routes!(profiles::avatar))
         .routes(routes!(admin_users::list_users, admin_users::create_user))
         .routes(routes!(admin_roles::permissions))
         .routes(routes!(admin_roles::list_roles, admin_roles::create_role))

@@ -3,9 +3,9 @@
 	import { session } from '#lib/session.ts';
 	import { AGE_LIMITS, PROFILE_COLORS, errorMessage, t, unwrap, type Profile } from '@kinovna/core';
 	import { Button, Dialog, SelectField, Switch, TextField, confirm, toast } from '@kinovna/ui';
-	import { Check, Trash2 } from '@lucide/svelte';
+	import { Check, ImagePlus, Trash2, X } from '@lucide/svelte';
 
-	/** Create or edit an account profile: name, color and parental lock. */
+	/** Create or edit an account profile: name, picture or color, and parental lock. */
 	let {
 		open = $bindable(false),
 		profile = null,
@@ -35,6 +35,77 @@
 	// svelte-ignore state_referenced_locally
 	let blockedGenres = $state<string[]>(profile?.restriction.blocked_genres ?? []);
 	let busy = $state(false);
+	// svelte-ignore state_referenced_locally
+	let avatarUrl = $state<string | null>(profile?.avatar_url ?? null);
+	/** Picture chosen for a new profile: uploaded right after the profile is created. */
+	let pending = $state<File | null>(null);
+	/** Preview of the chosen picture; the object URL is released when it changes or the dialog closes. */
+	let pendingUrl = $derived(pending ? URL.createObjectURL(pending) : null);
+	let uploading = $state(false);
+
+	$effect(() => {
+		const url = pendingUrl;
+		return () => {
+			if (url) URL.revokeObjectURL(url);
+		};
+	});
+
+	/** After a change of the signed-in profile's own picture the menu shows the new one. */
+	async function refreshOwn(id: string) {
+		if (id === session.user?.id) await session.refresh();
+	}
+
+	async function uploadAvatar(id: string, file: File) {
+		const saved = await unwrap(
+			session.client.PUT('/api/v1/profiles/{id}/avatar', {
+				params: { path: { id } },
+				body: file as unknown as number[],
+				bodySerializer: (body) => body as unknown as Blob,
+				headers: { 'content-type': file.type || 'application/octet-stream' }
+			})
+		);
+		avatarUrl = saved.avatar_url ?? null;
+		await refreshOwn(id);
+	}
+
+	async function choosePicture(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		if (!profile) {
+			pending = file;
+			return;
+		}
+		uploading = true;
+		try {
+			await uploadAvatar(profile.id, file);
+			toast.success(t('profiles.pictureSaved'));
+			onsaved();
+		} catch (e) {
+			toast.error(errorMessage(e));
+		} finally {
+			uploading = false;
+		}
+	}
+
+	async function removePicture() {
+		if (!profile) {
+			pending = null;
+			return;
+		}
+		uploading = true;
+		try {
+			await unwrap(session.client.DELETE('/api/v1/profiles/{id}/avatar', { params: { path: { id: profile.id } } }));
+			avatarUrl = null;
+			await refreshOwn(profile.id);
+			onsaved();
+		} catch (e) {
+			toast.error(errorMessage(e));
+		} finally {
+			uploading = false;
+		}
+	}
 
 	let owner = $derived(profile?.owner ?? false);
 	let ageOptions = $derived([
@@ -76,7 +147,8 @@
 				);
 				toast.success(t('profiles.saved'));
 			} else {
-				await unwrap(session.client.POST('/api/v1/profiles', { body: { name: name.trim(), avatar_color: color, restriction } }));
+				const created = await unwrap(session.client.POST('/api/v1/profiles', { body: { name: name.trim(), avatar_color: color, restriction } }));
+				if (pending) await uploadAvatar(created.id, pending);
 				toast.success(t('profiles.created'));
 			}
 			open = false;
@@ -111,9 +183,31 @@
 <Dialog bind:open title={profile ? t('profiles.edit') : t('profiles.add')} size="md">
 	<form id="profile-form" class="flex flex-col gap-5" onsubmit={save}>
 		<div class="flex items-center gap-4">
-			<ProfileAvatar profile={{ id: profile?.id ?? 'new', name: name || '?', avatar_color: color }} size="md" />
+			<ProfileAvatar profile={{ id: profile?.id ?? 'new', name: name || '?', avatar_color: color, avatar_url: pendingUrl ?? avatarUrl }} size="md" />
 			<TextField class="flex-1" label={t('profiles.name')} bind:value={name} maxlength={64} required />
 		</div>
+		<fieldset class="flex flex-col gap-2">
+			<legend class="mb-2 text-sm font-medium text-text">{t('profiles.picture')}</legend>
+			<div class="flex flex-wrap items-center gap-2">
+				<label
+					class={[
+						'inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm text-text hover:bg-surface-2 focus-within:ring-2 focus-within:ring-accent',
+						{ 'pointer-events-none opacity-60': uploading }
+					]}
+				>
+					<ImagePlus size={16} />
+					{uploading ? t('common.loading') : t('profiles.pictureUpload')}
+					<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" disabled={uploading} onchange={choosePicture} />
+				</label>
+				{#if pendingUrl ?? avatarUrl}
+					<Button variant="ghost" size="sm" disabled={uploading} onclick={removePicture}>
+						{#snippet icon()}<X size={16} />{/snippet}
+						{t('profiles.pictureRemove')}
+					</Button>
+				{/if}
+			</div>
+			<p class="text-sm text-muted">{t('profiles.pictureHint')}</p>
+		</fieldset>
 		<fieldset class="flex flex-col gap-2">
 			<legend class="mb-2 text-sm font-medium text-text">{t('profiles.color')}</legend>
 			<div class="flex flex-wrap gap-2">

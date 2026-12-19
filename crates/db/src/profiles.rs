@@ -53,6 +53,8 @@ pub struct ProfileRow {
     pub username: String,
     pub display_name: Option<String>,
     pub avatar_color: Option<String>,
+    /// Token of the profile picture, `None` = the color circle.
+    pub avatar_image: Option<String>,
     pub max_age: Option<u8>,
     pub allow_unrated: bool,
     pub block_adult: bool,
@@ -86,7 +88,8 @@ impl ProfileRow {
     }
 }
 
-const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, max_age, allow_unrated,
+const COLUMNS: &str =
+    "id, owner_id, username, display_name, avatar_color, avatar_image, max_age, allow_unrated,
     block_adult, blocked_genres, hide_locked, created_at";
 
 /// Profile (user) by ID.
@@ -153,6 +156,20 @@ pub async fn set_appearance(
     sqlx::query("UPDATE users SET display_name = ?, avatar_color = ? WHERE id = ?")
         .bind(display_name)
         .bind(avatar_color)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Profile picture token (`None` = back to the color circle).
+pub async fn set_avatar_image(
+    db: impl MySqlExecutor<'_>,
+    id: Uuid,
+    token: Option<&str>,
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET avatar_image = ? WHERE id = ?")
+        .bind(token)
         .bind(id)
         .execute(db)
         .await?;

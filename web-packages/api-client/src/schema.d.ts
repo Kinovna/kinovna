@@ -1587,6 +1587,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/avatars/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profile picture (WebP). Public: the random token in the address is the access, a new picture gets
+         *     a new address, so it is cached forever.
+         */
+        get: operations["profile_avatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clients/latest": {
         parameters: {
             query?: never;
@@ -2558,6 +2578,27 @@ export interface paths {
         post?: never;
         /** Deletes a profile including its history and lists (main user only, not oneself). */
         delete: operations["delete_profile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/profiles/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Profile picture upload (request body = JPEG, PNG, WebP…; main user only, #63). The image is cropped
+         *     to a square; it replaces the color circle on every device.
+         */
+        put: operations["set_profile_avatar"];
+        post?: never;
+        /** Removes the profile picture (back to the color circle; main user only). */
+        delete: operations["delete_profile_avatar"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4130,6 +4171,8 @@ export interface components {
         ProfileDto: {
             /** @description Avatar color (`#rrggbb`), `null` = default. */
             avatar_color?: string | null;
+            /** @description Profile picture (`/api/v1/avatars/…`), `null` = the color circle with the initial. */
+            avatar_url?: string | null;
             /** Format: uuid */
             id: string;
             /** @description Profile name. */
@@ -5157,6 +5200,8 @@ export interface components {
             approval_pending: boolean;
             /** @description Profile avatar color (`#rrggbb`). */
             avatar_color?: string | null;
+            /** @description Profile picture (`/api/v1/avatars/…`), `null` = the color circle with the initial. */
+            avatar_url?: string | null;
             /** Format: date-time */
             created_at: string;
             disabled: boolean;
@@ -8611,6 +8656,34 @@ export interface operations {
             };
         };
     };
+    profile_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image (WebP) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     latest: {
         parameters: {
             query?: never;
@@ -11062,6 +11135,92 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_profile_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/*": number[];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_profile_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

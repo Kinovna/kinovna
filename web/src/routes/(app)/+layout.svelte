@@ -148,7 +148,7 @@
 		<div class="mt-4 border-t border-line px-3 pt-4">
 			<a href="/profiles" class="flex items-center gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent" title={t('profiles.switch')}>
 				{#if session.user}
-					<ProfileAvatar profile={{ id: session.user.id, name: session.user.display_name, avatar_color: session.user.avatar_color }} size="sm" />
+					<ProfileAvatar profile={{ id: session.user.id, name: session.user.display_name, avatar_color: session.user.avatar_color, avatar_url: session.user.avatar_url }} size="sm" />
 				{/if}
 				<div class="min-w-0 flex-1">
 					<p class="truncate text-sm font-medium" title={session.user?.display_name}>{session.user?.display_name}</p>

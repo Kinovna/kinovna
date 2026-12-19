@@ -4963,6 +4963,39 @@
         }
       }
     },
+    "/api/v1/avatars/{token}": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Profile picture (WebP). Public: the random token in the address is the access, a new picture gets\na new address, so it is cached forever.",
+        "operationId": "profile_avatar",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image (WebP)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clients/latest": {
       "get": {
         "tags": [
@@ -8598,6 +8631,136 @@
             }
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/profiles/{id}/avatar": {
+      "put": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Profile picture upload (request body = JPEG, PNG, WebP…; main user only, #63). The image is cropped\nto a square; it replaces the color circle on every device.",
+        "operationId": "set_profile_avatar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/*": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "Removes the profile picture (back to the color circle; main user only).",
+        "operationId": "delete_profile_avatar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -13499,6 +13662,13 @@
             ],
             "description": "Avatar color (`#rrggbb`), `null` = default."
           },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Profile picture (`/api/v1/avatars/…`), `null` = the color circle with the initial."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -16626,6 +16796,13 @@
               "null"
             ],
             "description": "Profile avatar color (`#rrggbb`)."
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Profile picture (`/api/v1/avatars/…`), `null` = the color circle with the initial."
           },
           "created_at": {
             "type": "string",
