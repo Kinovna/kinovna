@@ -5,7 +5,7 @@
 	import { versionName } from '#lib/versions.ts';
 	import { PERMISSIONS, errorMessage, formatBytes, formatDuration, t, unwrap, type Schemas } from '@kinovna/core';
 	import { Badge, Button, MediaBadges, confirm, toast } from '@kinovna/ui';
-	import { AudioLines, Captions, ChevronDown, FileSymlink, FileX, Globe, Pencil, Play, Plus, RefreshCw, Search, Trash2, Video, Wand } from '@lucide/svelte';
+	import { AudioLines, Captions, ChevronDown, Download, FileSymlink, FileX, Globe, Pencil, Play, Plus, RefreshCw, Search, Trash2, Video, Wand } from '@lucide/svelte';
 	import AddExternalDialog from './AddExternalDialog.svelte';
 	import RelinkDialog from './RelinkDialog.svelte';
 	import StreamEditDialog from './StreamEditDialog.svelte';
@@ -34,7 +34,7 @@
 	} = $props();
 
 	let expanded = $state(false);
-	let busy = $state<'reanalyze' | 'remove' | 'delete' | null>(null);
+	let busy = $state<'reanalyze' | 'remove' | 'delete' | 'download' | null>(null);
 	let editing = $state<Stream | null>(null);
 	let editOpen = $state(false);
 	let searchOpen = $state(false);
@@ -42,6 +42,27 @@
 	let relinkOpen = $state(false);
 	/** Track (stream index or external id) with a request in flight. */
 	let working = $state<string | null>(null);
+
+	/**
+	 * Download of the original (#59): a fresh signed link from the server, the browser saves the file
+	 * (`Content-Disposition: attachment`); the desktop app passes `a[download]` to the system browser.
+	 */
+	async function download() {
+		busy = 'download';
+		try {
+			const link = await unwrap(session.client.POST('/api/v1/files/{id}/download-link', { params: { path: { id: version.id } } }));
+			const a = document.createElement('a');
+			a.href = link.url;
+			a.download = link.file_name;
+			document.body.append(a);
+			a.click();
+			a.remove();
+		} catch (e) {
+			toast.error(errorMessage(e));
+		} finally {
+			busy = null;
+		}
+	}
 
 	/** Audio streams that already have a generated sidecar. */
 	let generated = $derived(
@@ -199,6 +220,11 @@
 			{#if playHref && version.status === 'ok'}
 				<Button size="sm" variant="ghost" href={playHref} title={t('player.playVersion')}>
 					{#snippet icon()}<Play size={16} />{/snippet}
+				</Button>
+			{/if}
+			{#if session.can(PERMISSIONS.playbackDownload) && version.status === 'ok'}
+				<Button size="sm" variant="ghost" loading={busy === 'download'} onclick={download} title={t('player.download')}>
+					{#snippet icon()}<Download size={16} />{/snippet}
 				</Button>
 			{/if}
 			{#if session.can(PERMISSIONS.libraryEdit) && version.status !== 'ok' && version.source}

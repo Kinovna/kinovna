@@ -5266,6 +5266,70 @@
         ]
       }
     },
+    "/api/v1/files/{id}/download-link": {
+      "post": {
+        "tags": [
+          "playback"
+        ],
+        "summary": "Fresh signed link to download a version's original (web and desktop \"Download\", #59). Needs the\n`playback.download` permission; the title must be visible and not locked by the profile's parental lock.",
+        "operationId": "download_link",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadLinkDto"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Access (subscription) expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/genres": {
       "get": {
         "tags": [
@@ -10672,6 +10736,30 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          }
+        }
+      },
+      "DownloadLinkDto": {
+        "type": "object",
+        "required": [
+          "url",
+          "file_name"
+        ],
+        "properties": {
+          "file_name": {
+            "type": "string",
+            "description": "File name the browser saves."
+          },
+          "size": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "url": {
+            "type": "string",
+            "description": "Signed link to the original (`/stream/{id}/download?…`), valid for the signed URL lifetime."
           }
         }
       },

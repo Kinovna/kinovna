@@ -239,6 +239,7 @@ fn v1_router() -> OpenApiRouter<AppState> {
             playback::reset_capabilities
         ))
         .routes(routes!(playback::plan))
+        .routes(routes!(playback::download_link))
         .routes(routes!(hls::seek))
         .routes(routes!(hls::end))
         .routes(routes!(admin_items::refresh_item))

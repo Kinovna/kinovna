@@ -631,6 +631,55 @@ pub async fn stream(
     stream_file(state, method, headers, id, false, user_id).await
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DownloadLinkDto {
+    /// Signed link to the original (`/stream/{id}/download?…`), valid for the signed URL lifetime.
+    pub url: String,
+    /// File name the browser saves.
+    pub file_name: String,
+    pub size: Option<i64>,
+}
+
+/// Fresh signed link to download a version's original (web and desktop "Download", #59). Needs the
+/// `playback.download` permission; the title must be visible and not locked by the profile's parental lock.
+#[utoipa::path(
+    post,
+    path = "/files/{id}/download-link",
+    operation_id = "download_link",
+    tag = TAG,
+    security(("bearer" = [])),
+    params(("id" = Uuid, Path)),
+    responses(
+        (status = 200, body = DownloadLinkDto),
+        (status = 402, body = Problem, description = "Access (subscription) expired"),
+        (status = 403, body = Problem),
+        (status = 404, body = Problem)
+    )
+)]
+pub async fn download_link(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> AppResult<Json<DownloadLinkDto>> {
+    if !auth.can(keys::PLAYBACK_DOWNLOAD) {
+        return Err(AppError::Forbidden);
+    }
+    let file = db_files::file(state.db(), id)
+        .await?
+        .ok_or(AppError::NotFound)?;
+    crate::routes::items::require_visible(&state, &auth, file.media_item_id).await?;
+    let user = users::get(state.db(), auth.user_id)
+        .await?
+        .ok_or(AppError::Forbidden)?;
+    crate::services::access::require(&state, &user)?;
+    crate::services::profiles::require_unlocked(&state, auth.user_id, file.media_item_id).await?;
+    Ok(Json(DownloadLinkDto {
+        url: svc::signed(&state, &svc::download_path(file.id), auth.user_id),
+        file_name: file_name(&file),
+        size: file.plain_size.or(file.size),
+    }))
+}
+
 /// Original for download (`Content-Disposition: attachment`), e.g. for offline playback.
 #[utoipa::path(
     get,
