@@ -3,7 +3,11 @@
 	import { X } from '@lucide/svelte';
 	import { t } from '@kinovna/core';
 
-	/** Modal dialog built on native `<dialog>` (focus trap, Escape, backdrop). */
+	/**
+	 * Modal dialog built on native `<dialog>` (focus trap, Escape, backdrop). A click on the
+	 * backdrop does not close it: a stray click next to a form must not throw away what was typed;
+	 * it closes with the cross, Escape or its own buttons.
+	 */
 	let {
 		open = $bindable(false),
 		title,
@@ -34,7 +38,6 @@
 <dialog
 	{@attach sync}
 	onclose={() => open && close()}
-	onclick={(e) => e.target === e.currentTarget && close()}
 	class={[
 		// pointer-events-auto: dialog otevřený z prvku s pointer-events-none (skrytá lišta přehrávače) zůstane klikatelný
 		'pointer-events-auto m-auto w-[calc(100%-2rem)] rounded-2xl border border-line bg-surface p-0 text-text shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm',
