@@ -38,6 +38,7 @@ pub mod settings;
 pub mod sidecar;
 pub mod sources;
 pub mod subtitles;
+pub mod system_host;
 pub mod tasks;
 pub mod telemetry;
 pub mod track_preferences;

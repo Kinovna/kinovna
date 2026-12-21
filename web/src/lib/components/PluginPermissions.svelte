@@ -8,7 +8,9 @@
 		Globe,
 		LibraryBig,
 		ListChecks,
+		MonitorCog,
 		PenLine,
+		ScrollText,
 		ShieldQuestion,
 		Users
 	} from '@lucide/svelte';
@@ -26,7 +28,9 @@
 		'users.access': CalendarClock,
 		'files.read': FolderOpen,
 		'files.write': FolderPen,
-		network: Globe
+		network: Globe,
+		'system.read': ScrollText,
+		'system.manage': MonitorCog
 	};
 
 	function label(permission: string): string {

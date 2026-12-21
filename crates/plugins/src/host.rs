@@ -11,6 +11,7 @@ use kinovna_extensions::import::{ImportRequest, LibraryImport, UserDirectory};
 use kinovna_extensions::lists::{ListSpec, ListsHost};
 use kinovna_extensions::mirror::{LibraryMirror, MirrorRequest};
 use kinovna_extensions::notify::{Notifier, Notify};
+use kinovna_extensions::system::{SystemHost, ops as system_ops};
 use kinovna_extensions::types::ItemKind;
 use kinovna_plugin_sdk::protocol::{RpcError, codes, host as h, permissions};
 use serde::de::DeserializeOwned;
@@ -54,6 +55,8 @@ pub struct HostServices {
     pub directory: Arc<dyn UserDirectory>,
     /// Notifications to users.
     pub notifier: Arc<dyn Notifier>,
+    /// Server administration on behalf of a user.
+    pub system: Arc<dyn SystemHost>,
     /// Storage in the plugin namespace.
     pub kv: KvFactory,
 }
@@ -638,6 +641,29 @@ impl HostApi for StandardHost {
                     .await
                     .map_err(host_error)
                     .and_then(to_value)
+            }
+            h::SYSTEM_READ | h::SYSTEM_MANAGE => {
+                let (permission, allowed) = if method == h::SYSTEM_READ {
+                    (permissions::SYSTEM_READ, system_ops::READ)
+                } else {
+                    (permissions::SYSTEM_MANAGE, system_ops::MANAGE)
+                };
+                self.require(plugin_id, permission)?;
+                let user: Uuid = arg(&params, "user_id")?;
+                let op: String = arg(&params, "op")?;
+                if !allowed.contains(&op.as_str()) {
+                    return Err(RpcError {
+                        code: codes::INVALID_PARAMS,
+                        message: format!("unknown operation {op} for {method}"),
+                        data: Some(json!({ "kind": "invalid" })),
+                    });
+                }
+                let op_params = params.get("params").cloned().unwrap_or(Value::Null);
+                tracing::debug!(plugin = plugin_id, user = %user, op, "plugin system call");
+                s.system
+                    .call(user, &op, op_params)
+                    .await
+                    .map_err(host_error)
             }
             h::TASK_PROGRESS => {
                 let run: Uuid = arg(&params, "run_id")?;

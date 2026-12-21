@@ -783,7 +783,9 @@ export const en = {
 			files_write: 'Change files in writable storage roots (folders, move, delete)',
 			library_import: 'Add titles and files from storage roots to the library',
 			users_read: 'List of Kinovna users (matching with accounts in another service)',
-			users_access: 'Control user access (subscription: until when they can play)'
+			users_access: 'Control user access (subscription: until when they can play)',
+			system_read: 'Read server state (logs, overview, tasks, plugins, settings without secrets) with the signed-in user\'s permissions',
+			system_manage: 'Manage the server (run tasks, retry and cancel jobs, restart plugins) with the signed-in user\'s permissions'
 		},
 		platform: 'Server platform: {platform}',
 		noCatalogs: 'No catalog is configured',

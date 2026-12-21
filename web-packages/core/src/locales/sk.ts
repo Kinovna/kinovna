@@ -815,7 +815,9 @@ export const sk: Dictionary = {
 			files_write: 'Zmeny súborov v zapisovateľných úložiskách (priečinky, presun, mazanie)',
 			library_import: 'Pridávanie titulov a súborov z úložísk do knižnice',
 			users_read: 'Zoznam používateľov Kinovny (párovanie s účtami v inej službe)',
-			users_access: 'Riadenie prístupu používateľov (predplatné: dokedy smú prehrávať)'
+			users_access: 'Riadenie prístupu používateľov (predplatné: dokedy smú prehrávať)',
+			system_read: 'Čítanie stavu servera (logy, prehľad, úlohy, pluginy, nastavenia bez tajných hodnôt) s oprávneniami prihláseného používateľa',
+			system_manage: 'Správa servera (spustenie úloh, opakovanie a zrušenie jobov, reštart pluginov) s oprávneniami prihláseného používateľa'
 		},
 		platform: 'Platforma servera: {platform}',
 		noCatalogs: 'Nie je nastavený žiadny katalóg',

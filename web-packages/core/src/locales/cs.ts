@@ -806,7 +806,9 @@ network: 'Přístup k internetu',
 			files_write: 'Změny souborů v zapisovatelných úložištích (složky, přesun, mazání)',
 			library_import: 'Přidávání titulů a souborů z úložišť do knihovny',
 			users_read: 'Seznam uživatelů Kinovny (párování s účty v jiné službě)',
-			users_access: 'Řízení přístupu uživatelů (předplatné: do kdy smí přehrávat)'
+			users_access: 'Řízení přístupu uživatelů (předplatné: do kdy smí přehrávat)',
+			system_read: 'Čtení stavu serveru (logy, přehled, úlohy, pluginy, nastavení bez tajných hodnot) s oprávněními přihlášeného uživatele',
+			system_manage: 'Správa serveru (spuštění úloh, opakování a zrušení jobů, restart pluginů) s oprávněními přihlášeného uživatele'
 		},
 		platform: 'Platforma serveru: {platform}',
 		noCatalogs: 'Není nastaven žádný katalog',

@@ -83,20 +83,44 @@ impl FromRequestParts<AppState> for AuthUser {
                 AuthError::Expired => AppError::unauthorized("token_expired", "token has expired"),
                 _ => AppError::unauthorized("invalid_token", "invalid token"),
             })?;
-        let (role, rights) = roles::of_user(state, claims.sub)
+        let user = Self::load(state, claims.sub, claims.did)
             .await?
             .ok_or_else(|| AppError::unauthorized("invalid_token", "user does not exist"))?;
         // who sent the request: the name in the request record (span `http`)
         if let Some((_, name)) = roles::identity(state, claims.sub).await? {
             tracing::Span::current().record("user", name.as_ref());
         }
-        Ok(Self {
-            user_id: claims.sub,
-            device_id: claims.did,
+        Ok(user)
+    }
+}
+
+impl AuthUser {
+    /// User with their current role and rights (`None` = the user does not exist). Also for
+    /// calls on a user's behalf without a request (plugins, `host.system.*`).
+    pub async fn load(
+        state: &AppState,
+        user_id: Uuid,
+        device_id: Uuid,
+    ) -> Result<Option<Self>, AppError> {
+        let Some((role, rights)) = roles::of_user(state, user_id).await? else {
+            return Ok(None);
+        };
+        Ok(Some(Self {
+            user_id,
+            device_id,
             role,
             perms: rights.perms,
-            content: crate::services::profiles::content(state, claims.sub, rights.content).await?,
-        })
+            content: crate::services::profiles::content(state, user_id, rights.content).await?,
+        }))
+    }
+
+    /// `Allowed<P>` for a call without a request; `Forbidden` without the permission.
+    pub fn allowed<P: Permission>(self) -> Result<Allowed<P>, AppError> {
+        if P::KEYS.iter().any(|k| self.can(k)) {
+            Ok(Allowed(self, PhantomData))
+        } else {
+            Err(AppError::Forbidden)
+        }
     }
 }
 

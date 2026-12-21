@@ -132,4 +132,9 @@ impl Telemetry {
     pub fn recent(&self, limit: usize) -> Vec<serde_json::Value> {
         self.buffer.recent(limit)
     }
+
+    /// Adds a record (one JSON line) to the buffer without the subscriber (tests with `noop`).
+    pub fn record(&self, line: impl Into<String>) {
+        self.buffer.push(line.into());
+    }
 }
