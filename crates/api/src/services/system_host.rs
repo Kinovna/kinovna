@@ -1,23 +1,137 @@
 //! Server administration for plugins (`host.system.*`): the admin API handlers called on behalf
 //! of a user, with that user's own permissions (a plugin never gets more than the user has).
 
-use axum::Json;
+use std::sync::OnceLock;
+
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
+use axum::http::{Method, Request, header};
+use axum::{Json, Router};
 use kinovna_extensions::system::{SystemHost, ops};
 use kinovna_extensions::{ExtError, ExtResult, async_trait};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::auth::{AuthUser, perm};
+use crate::auth::{ActingAs, AuthUser, perm};
 use crate::error::AppError;
 use crate::routes::{admin_jobs, admin_plugins, admin_settings, admin_system, admin_tasks};
 use crate::state::AppState;
 
 /// Most log records one call returns.
 const LOGS_MAX: usize = 2000;
+/// Largest API response body read for a plugin.
+const API_BODY_MAX: usize = 4 * 1024 * 1024;
 
-pub struct HostSystem(pub AppState);
+/// Most things one API request of a plugin may delete.
+const DELETE_MAX: usize = 10;
+
+fn longest_list(value: &Value) -> usize {
+    match value {
+        Value::Array(items) => items
+            .len()
+            .max(items.iter().map(longest_list).max().unwrap_or(0)),
+        Value::Object(map) => map.values().map(longest_list).max().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+pub struct HostSystem {
+    state: AppState,
+    /// The server router for API calls on behalf of a user (built on first use).
+    router: OnceLock<Router>,
+}
+
+impl HostSystem {
+    pub fn new(state: AppState) -> Self {
+        Self {
+            state,
+            router: OnceLock::new(),
+        }
+    }
+
+    /// Calls the REST API in-process as `user`: the same handlers, permissions and request log
+    /// as a call from the apps.
+    async fn api(&self, user: Uuid, op: &str, p: Value) -> ExtResult<Value> {
+        #[derive(serde::Deserialize)]
+        struct Call {
+            #[serde(default)]
+            method: Option<String>,
+            path: String,
+            #[serde(default)]
+            body: Option<Value>,
+        }
+        let call: Call = params(p)?;
+        let method = match (op, call.method.as_deref()) {
+            (ops::API_GET, None | Some("GET" | "get")) => Method::GET,
+            (ops::API_GET, Some(_)) => {
+                return Err(ExtError::Invalid("api_get only reads (GET)".into()));
+            }
+            (_, m) => Method::from_bytes(m.unwrap_or("POST").to_ascii_uppercase().as_bytes())
+                .map_err(|_| ExtError::Invalid("invalid method".into()))?,
+        };
+        let path = call.path.trim();
+        if !path.starts_with("/api/v1/") || path.contains("..") || path.contains("/plugin-ui/") {
+            return Err(ExtError::Invalid(
+                "path must be a REST API path starting with /api/v1/".into(),
+            ));
+        }
+        // safety net next to the plugin's own limit: no bulk deletion of more than 10 things
+        let deletes = method == Method::DELETE
+            || ["delete", "remove"]
+                .iter()
+                .any(|w| path.to_ascii_lowercase().contains(w));
+        if deletes
+            && call
+                .body
+                .as_ref()
+                .is_some_and(|b| longest_list(b) > DELETE_MAX)
+        {
+            return Err(ExtError::Invalid(format!(
+                "one request deletes at most {DELETE_MAX} things"
+            )));
+        }
+        let body = match &call.body {
+            Some(b) if !b.is_null() => Body::from(b.to_string()),
+            _ => Body::empty(),
+        };
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(header::CONTENT_TYPE, "application/json")
+            .extension(ActingAs(user))
+            .body(body)
+            .map_err(|e| ExtError::Invalid(e.to_string()))?;
+        let router = self
+            .router
+            .get_or_init(|| crate::router(self.state.clone()))
+            .clone();
+        let response = tower::ServiceExt::oneshot(router, request)
+            .await
+            .map_err(|e| ExtError::Other(e.to_string()))?;
+        let status = response.status().as_u16();
+        let kind = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        let bytes = axum::body::to_bytes(response.into_body(), API_BODY_MAX)
+            .await
+            .map_err(|_| ExtError::Other("response too large".into()))?;
+        let body = if bytes.is_empty() {
+            Value::Null
+        } else if kind.contains("json") {
+            serde_json::from_slice(&bytes)
+                .unwrap_or_else(|_| json!(String::from_utf8_lossy(&bytes)))
+        } else if kind.starts_with("text/") {
+            json!(String::from_utf8_lossy(&bytes))
+        } else {
+            json!({ "content_type": kind, "bytes": bytes.len() })
+        };
+        Ok(json!({ "status": status, "body": body }))
+    }
+}
 
 fn ext(err: AppError) -> ExtError {
     match err {
@@ -90,7 +204,10 @@ fn filter_logs(records: Vec<Value>, f: &LogsFilter) -> Vec<Value> {
 #[async_trait]
 impl SystemHost for HostSystem {
     async fn call(&self, user_id: Uuid, op: &str, p: Value) -> ExtResult<Value> {
-        let state = self.0.clone();
+        if op == ops::API_GET || op == ops::API {
+            return self.api(user_id, op, p).await;
+        }
+        let state = self.state.clone();
         let user = AuthUser::load(&state, user_id, Uuid::nil())
             .await
             .map_err(ext)?

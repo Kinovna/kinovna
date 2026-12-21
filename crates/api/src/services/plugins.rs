@@ -84,7 +84,7 @@ fn host(state: &AppState) -> Arc<StandardHost> {
             mirror: Arc::new(HostImport(state.clone())),
             directory: Arc::new(HostImport(state.clone())),
             notifier: Arc::new(crate::services::notifications::HostNotifier(state.clone())),
-            system: Arc::new(crate::services::system_host::HostSystem(state.clone())),
+            system: Arc::new(crate::services::system_host::HostSystem::new(state.clone())),
             kv: Arc::new(move |plugin_id: &str| -> Arc<dyn KvStore> {
                 Arc::new(HostKv::new(kv_state.clone(), plugin_id))
             }),

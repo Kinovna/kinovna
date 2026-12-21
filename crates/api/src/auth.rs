@@ -63,6 +63,11 @@ impl AuthUser {
     }
 }
 
+/// A request made in-process on behalf of a user (`host.system.*` API calls of plugins). Only
+/// server code can put it into the request extensions; a client request never carries it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ActingAs(pub Uuid);
+
 impl FromRequestParts<AppState> for AuthUser {
     type Rejection = AppError;
 
@@ -70,6 +75,15 @@ impl FromRequestParts<AppState> for AuthUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        if let Some(ActingAs(user_id)) = parts.extensions.get::<ActingAs>().copied() {
+            let user = Self::load(state, user_id, Uuid::nil())
+                .await?
+                .ok_or_else(|| AppError::unauthorized("invalid_token", "user does not exist"))?;
+            if let Some((_, name)) = roles::identity(state, user_id).await? {
+                tracing::Span::current().record("user", name.as_ref());
+            }
+            return Ok(user);
+        }
         let token = parts
             .headers
             .get(AUTHORIZATION)

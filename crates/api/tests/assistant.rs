@@ -222,7 +222,7 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
     assert_eq!(other.status, StatusCode::NOT_FOUND, "{}", other.raw);
 
     // the host API decides by the user's own permissions: admin yes, viewer no
-    let host = HostSystem(app.state.clone());
+    let host = HostSystem::new(app.state.clone());
     let admin_id = user_id(&app, &admin).await;
     let viewer_id = user_id(&app, &user).await;
     let logs = host
@@ -248,4 +248,56 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
     );
     let tasks = host.call(admin_id, ops::TASKS, json!({})).await.unwrap();
     assert!(!tasks.as_array().unwrap().is_empty());
+
+    // the REST API in-process as the user: the same handlers and permissions as the apps
+    let info = json!({ "path": "/api/v1/admin/system/info" });
+    let r = host
+        .call(admin_id, ops::API_GET, info.clone())
+        .await
+        .unwrap();
+    assert_eq!(r["status"], 200, "{r}");
+    let r = host.call(viewer_id, ops::API_GET, info).await.unwrap();
+    assert_eq!(r["status"], 403, "{r}");
+    let spec = host
+        .call(
+            admin_id,
+            ops::API_GET,
+            json!({ "path": "/api/v1/openapi.json" }),
+        )
+        .await
+        .unwrap();
+    assert!(spec["body"]["paths"]["/api/v1/admin/items/{id}/lock"].is_object());
+    // api_get only reads
+    assert!(
+        host.call(
+            admin_id,
+            ops::API_GET,
+            json!({ "method": "POST", "path": "/api/v1/admin/tasks/cleanup/run" })
+        )
+        .await
+        .is_err()
+    );
+    let change = json!({
+        "method": "PUT",
+        "path": "/api/v1/admin/settings",
+        "body": { "values": { "plugin.assistant.max_steps": 7 }, "reset": [] }
+    });
+    let r = host.call(admin_id, ops::API, change.clone()).await.unwrap();
+    assert_eq!(r["status"], 200, "{r}");
+    let r = host.call(viewer_id, ops::API, change).await.unwrap();
+    assert_eq!(r["status"], 403, "{r}");
+    // no bulk deletion of more than 10 things, whoever confirmed it
+    let ids: Vec<String> = (0..11).map(|_| Uuid::now_v7().to_string()).collect();
+    let err = host
+        .call(
+            admin_id,
+            ops::API,
+            json!({ "method": "POST", "path": "/api/v1/admin/items/bulk-delete", "body": { "ids": ids } }),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, kinovna_extensions::ExtError::Invalid(_)),
+        "{err:?}"
+    );
 }

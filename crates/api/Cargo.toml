@@ -47,6 +47,9 @@ utoipa-axum.workspace = true
 utoipa-scalar.workspace = true
 uuid.workspace = true
 
+# in-process API calls on behalf of a user (host.system api)
+tower.workspace = true
+
 [dev-dependencies]
 kinovna-builtin-parser.workspace = true
 kinovna-builtin-sources.workspace = true
@@ -57,5 +60,4 @@ encoding_rs.workspace = true
 http-body-util.workspace = true
 reqwest.workspace = true
 time.workspace = true
-tower.workspace = true
 wiremock.workspace = true
