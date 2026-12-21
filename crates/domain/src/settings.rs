@@ -192,6 +192,7 @@ fn def(
         secret: false,
         section: None,
         labels: &[],
+        visible_if: None,
     }
 }
 
@@ -827,6 +828,7 @@ mod tests {
             secret: false,
             section: None,
             labels: &[],
+            visible_if: None,
         }];
         let registry = SettingsRegistry::new(&[(group, defs)]);
         assert!(registry.get("plugin.csfd.enabled").is_some());

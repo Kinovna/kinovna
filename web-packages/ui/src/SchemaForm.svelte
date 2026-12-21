@@ -23,6 +23,8 @@
 		items?: { type?: string; enum?: (string | number)[] };
 		/** The field starts a new section (heading and description above it). */
 		'x-section'?: { title: string; description?: string };
+		/** Shown only while the field `key` has one of `values` (e.g. the fields of the chosen provider). */
+		'x-visible-if'?: { key: string; values: string[] };
 		/** Display labels of `enum` values (same order). */
 		'x-enum-labels'?: string[];
 		/** Longer text: a multi-line field instead of a single line. */
@@ -59,10 +61,18 @@
 	function asText(value: unknown): string {
 		return value == null ? '' : String(value);
 	}
+
+	/** Fields whose condition does not hold are hidden; their values stay and are saved. */
+	function visible(key: string): boolean {
+		const cond = schema.properties?.[key]?.['x-visible-if'];
+		if (!cond) return true;
+		const current = values[cond.key] ?? schema.properties?.[cond.key]?.default;
+		return cond.values.includes(asText(current));
+	}
 </script>
 
 <div class="flex flex-col gap-5">
-	{#each keys as key (key)}
+	{#each keys.filter(visible) as key (key)}
 		{@const prop = schema.properties?.[key] ?? {}}
 		{@const label = prop.title ?? key}
 		{@const error = errors[key]}

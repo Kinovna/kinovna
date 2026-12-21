@@ -18,7 +18,7 @@ use kinovna_extensions::metadata::{
 use kinovna_extensions::pages::{PageDef, PageHandler, PluginPages};
 use kinovna_extensions::parser::{ParsedName, PluginNameParser};
 use kinovna_extensions::playback::{RemotePosition, ResumeProvider};
-use kinovna_extensions::settings::{Section, SettingDef, SettingGroup, SettingType};
+use kinovna_extensions::settings::{Section, SettingDef, SettingGroup, SettingType, VisibleIf};
 use kinovna_extensions::subtitle::{SubtitleCandidate, SubtitleFile, SubtitleProvider};
 use kinovna_extensions::tasks::{ScheduledTask, TaskOutcome};
 use kinovna_extensions::types::{ExternalId, FileRef, ItemKind, ItemRef, Lang, UserCtx};
@@ -579,6 +579,16 @@ fn setting_defs(plugin_id: &str, group: &'static str, specs: &[SettingSpec]) -> 
                 ),
                 _ => &[],
             },
+            visible_if: s.visible_if.as_ref().map(|cond| VisibleIf {
+                key: leak(cond.key.clone()),
+                values: Box::leak(
+                    cond.values
+                        .iter()
+                        .map(|v| leak(v.clone()))
+                        .collect::<Vec<_>>()
+                        .into_boxed_slice(),
+                ),
+            }),
         })
         .collect()
 }
