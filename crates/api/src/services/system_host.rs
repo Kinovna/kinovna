@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::{Method, Request, header};
+use axum::http::{Method, Request, Uri, header};
 use axum::{Json, Router};
 use kinovna_extensions::system::{SystemHost, ops};
 use kinovna_extensions::{ExtError, ExtResult, async_trait};
@@ -16,25 +16,13 @@ use uuid::Uuid;
 use crate::auth::{ActingAs, AuthUser, perm};
 use crate::error::AppError;
 use crate::routes::{admin_jobs, admin_plugins, admin_settings, admin_system, admin_tasks};
+use crate::services::impact;
 use crate::state::AppState;
 
 /// Most log records one call returns.
 const LOGS_MAX: usize = 2000;
 /// Largest API response body read for a plugin.
 const API_BODY_MAX: usize = 4 * 1024 * 1024;
-
-/// Most things one API request of a plugin may delete.
-const DELETE_MAX: usize = 10;
-
-fn longest_list(value: &Value) -> usize {
-    match value {
-        Value::Array(items) => items
-            .len()
-            .max(items.iter().map(longest_list).max().unwrap_or(0)),
-        Value::Object(map) => map.values().map(longest_list).max().unwrap_or(0),
-        _ => 0,
-    }
-}
 
 pub struct HostSystem {
     state: AppState,
@@ -70,25 +58,21 @@ impl HostSystem {
             (_, m) => Method::from_bytes(m.unwrap_or("POST").to_ascii_uppercase().as_bytes())
                 .map_err(|_| ExtError::Invalid("invalid method".into()))?,
         };
-        let path = call.path.trim();
-        if !path.starts_with("/api/v1/") || path.contains("..") || path.contains("/plugin-ui/") {
-            return Err(ExtError::Invalid(
-                "path must be a REST API path starting with /api/v1/".into(),
-            ));
+        let uri: Uri = call
+            .path
+            .trim()
+            .parse()
+            .map_err(|_| ExtError::Invalid("invalid path".into()))?;
+        let impact =
+            impact::of_request(&self.state, user, &method, &uri, call.body.as_ref()).await?;
+        if op == ops::API_IMPACT {
+            return out(impact);
         }
-        // safety net next to the plugin's own limit: no bulk deletion of more than 10 things
-        let deletes = method == Method::DELETE
-            || ["delete", "remove"]
-                .iter()
-                .any(|w| path.to_ascii_lowercase().contains(w));
-        if deletes
-            && call
-                .body
-                .as_ref()
-                .is_some_and(|b| longest_list(b) > DELETE_MAX)
-        {
+        if impact.deletes > impact::DELETE_MAX {
             return Err(ExtError::Invalid(format!(
-                "one request deletes at most {DELETE_MAX} things"
+                "the request would delete {} things; at most {} are allowed",
+                impact.deletes,
+                impact::DELETE_MAX
             )));
         }
         let body = match &call.body {
@@ -97,7 +81,7 @@ impl HostSystem {
         };
         let request = Request::builder()
             .method(method)
-            .uri(path)
+            .uri(uri)
             .header(header::CONTENT_TYPE, "application/json")
             .extension(ActingAs(user))
             .body(body)
@@ -204,7 +188,7 @@ fn filter_logs(records: Vec<Value>, f: &LogsFilter) -> Vec<Value> {
 #[async_trait]
 impl SystemHost for HostSystem {
     async fn call(&self, user_id: Uuid, op: &str, p: Value) -> ExtResult<Value> {
-        if op == ops::API_GET || op == ops::API {
+        if [ops::API_GET, ops::API_IMPACT, ops::API].contains(&op) {
             return self.api(user_id, op, p).await;
         }
         let state = self.state.clone();

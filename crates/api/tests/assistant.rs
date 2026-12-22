@@ -107,13 +107,23 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
         .await;
     assert_eq!(res.status, StatusCode::OK, "{}", res.raw);
 
+    // after the confirmed action the assistant goes on by itself
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .and(body_string_contains("the user confirmed"))
+        .respond_with(completion(
+            json!({ "role": "assistant", "content": "Checked: the cleanup ran." }),
+        ))
+        .with_priority(1)
+        .mount(&llm)
+        .await;
     // 1st answer: read the logs; 2nd (after the tool result): propose a restart; 3rd: final text
     Mock::given(method("POST"))
         .and(path("/v1/chat/completions"))
         .and(body_string_contains("\"role\":\"tool\""))
         .and(body_string_contains("\"tool_call_id\":\"c2\""))
         .respond_with(completion(json!({ "role": "assistant", "content": "Trakt warns; run the cleanup with the button." })))
-        .with_priority(1)
+        .with_priority(2)
         .mount(&llm)
         .await;
     Mock::given(method("POST"))
@@ -124,7 +134,7 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
             "propose_action",
             json!({ "op": "task_run", "target": "cleanup", "label": "Run cleanup", "reason": "warning" }),
         )))
-        .with_priority(2)
+        .with_priority(3)
         .mount(&llm)
         .await;
     Mock::given(method("POST"))
@@ -134,7 +144,7 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
             "get_logs",
             json!({ "level": "warn", "contains": "assistant-e2e" }),
         )))
-        .with_priority(3)
+        .with_priority(4)
         .mount(&llm)
         .await;
 
@@ -199,14 +209,21 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
     )
     .await;
     assert_eq!(resolved.status, StatusCode::OK, "{}", resolved.raw);
-    assert_eq!(resolved.body["status"], "done", "{}", resolved.raw);
-    let conv = call(&app, &admin, "conversation", json!({ "id": id }))
-        .await
-        .body;
-    assert_eq!(
-        conv["items"].as_array().unwrap().last().unwrap()["kind"],
-        "note"
-    );
+    assert_eq!(resolved.body["status"], "running", "{}", resolved.raw);
+    let conv = finished(&app, &admin, &id).await;
+    assert_eq!(conv["actions"][0]["status"], "done", "{conv}");
+    let items = conv["items"].as_array().unwrap();
+    assert_eq!(items[items.len() - 2]["kind"], "note");
+    assert_eq!(items[items.len() - 1]["text"], "Checked: the cleanup ran.");
+    // an action runs once
+    let again = call(
+        &app,
+        &admin,
+        "resolve",
+        json!({ "id": id, "action": action["id"], "confirm": true }),
+    )
+    .await;
+    assert_eq!(again.status, StatusCode::BAD_REQUEST, "{}", again.raw);
 
     // conversations are per user
     let list = call(&app, &admin, "conversations", json!({})).await;
@@ -286,18 +303,65 @@ async fn assistant_reads_logs_with_user_permissions(pool: MySqlPool) {
     assert_eq!(r["status"], 200, "{r}");
     let r = host.call(viewer_id, ops::API, change).await.unwrap();
     assert_eq!(r["status"], 403, "{r}");
-    // no bulk deletion of more than 10 things, whoever confirmed it
-    let ids: Vec<String> = (0..11).map(|_| Uuid::now_v7().to_string()).collect();
-    let err = host
+    // the limit counts what really disappears: a series with 12 episodes is 14 things
+    let (series, season) = (Uuid::now_v7(), Uuid::now_v7());
+    insert_item(&app, series, None, "series").await;
+    insert_item(&app, season, Some(series), "season").await;
+    for _ in 0..12 {
+        insert_item(&app, Uuid::now_v7(), Some(season), "episode").await;
+    }
+    let movie = Uuid::now_v7();
+    insert_item(&app, movie, None, "movie").await;
+    let delete =
+        |id: Uuid| json!({ "method": "DELETE", "path": format!("/api/v1/admin/items/{id}") });
+    let r = host
+        .call(admin_id, ops::API_IMPACT, delete(series))
+        .await
+        .unwrap();
+    assert_eq!(r["deletes"], 14, "{r}");
+    let invalid = |r: kinovna_extensions::ExtResult<Value>| {
+        assert!(
+            matches!(r, Err(kinovna_extensions::ExtError::Invalid(_))),
+            "{r:?}"
+        );
+    };
+    invalid(host.call(admin_id, ops::API, delete(series)).await);
+    let r = host
         .call(
             admin_id,
-            ops::API,
-            json!({ "method": "POST", "path": "/api/v1/admin/items/bulk-delete", "body": { "ids": ids } }),
+            ops::API_GET,
+            json!({ "path": format!("/api/v1/items/{series}") }),
         )
         .await
-        .unwrap_err();
-    assert!(
-        matches!(err, kinovna_extensions::ExtError::Invalid(_)),
-        "{err:?}"
-    );
+        .unwrap();
+    assert_eq!(r["status"], 200, "the series stays: {r}");
+    let r = host.call(admin_id, ops::API, delete(movie)).await.unwrap();
+    assert_eq!(r["status"], 204, "{r}");
+    // deleting through plugin pages and encoded paths never get through
+    for (path, method) in [
+        ("/api/v1/plugin-pages/filemanager/files/call", "delete_many"),
+        (
+            "/api/v1/plugin-pages/%66ilemanager/files/call",
+            "delete_many",
+        ),
+        ("/api/v1/plugin-pages/diskmerge/merge/call", "dedupe"),
+    ] {
+        let p =
+            json!({ "method": "POST", "path": path, "body": { "method": method, "params": {} } });
+        invalid(host.call(admin_id, ops::API, p).await);
+    }
+}
+
+const INSERT_ITEM: &str =
+    "INSERT INTO media_items (id, parent_id, kind, title, created_at, updated_at)
+    VALUES (?, ?, ?, 'x', NOW(6), NOW(6))";
+
+async fn insert_item(app: &TestApp, id: Uuid, parent: Option<Uuid>, kind: &str) {
+    sqlx::query(INSERT_ITEM)
+        .bind(id)
+        .bind(parent)
+        .bind(kind)
+        .execute(app.state.db())
+        .await
+        .unwrap();
 }

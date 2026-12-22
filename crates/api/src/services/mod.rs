@@ -13,6 +13,7 @@ pub mod host;
 pub mod host_files;
 pub mod i18n;
 pub mod images;
+pub mod impact;
 pub mod internal;
 pub mod jobs;
 pub mod library;
