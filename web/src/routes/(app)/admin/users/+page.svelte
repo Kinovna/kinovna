@@ -1,11 +1,12 @@
 <script lang="ts">
 	import InvitesCard from '#lib/components/InvitesCard.svelte';
 	import UserAccessDialog from '#lib/components/UserAccessDialog.svelte';
+	import UserLimitsDialog from '#lib/components/UserLimitsDialog.svelte';
 	import { roleLabel } from '#lib/roles.ts';
 	import { session } from '#lib/session.ts';
 	import { deviceInfo, errorMessage, formatDate, formatDateTime, t, unwrap, type Schemas } from '@kinovna/core';
 	import { Badge, Button, Card, Dialog, PageHeader, SelectField, Spinner, TextField, confirm, toast } from '@kinovna/ui';
-	import { CalendarClock, Check, KeyRound, LogIn, Plus, Trash2, UserRound, X } from '@lucide/svelte';
+	import { CalendarClock, Check, Gauge, KeyRound, LogIn, Plus, Trash2, UserRound, X } from '@lucide/svelte';
 
 	type User = Schemas['UserDto'];
 
@@ -19,6 +20,8 @@
 	let newPassword = $state('');
 	let accessFor = $state<User | null>(null);
 	let accessOpen = $state(false);
+	let limitFor = $state<User | null>(null);
+	let limitOpen = $state(false);
 	let busy = $state(false);
 
 	async function load() {
@@ -72,6 +75,12 @@
 
 	async function setAccess(until: string | null) {
 		if (!accessFor || !(await update(accessFor, { access_until: until }))) return false;
+		toast.success(t('common.saved'));
+		return true;
+	}
+
+	async function setLimits(limits: Schemas['UpdateUser']) {
+		if (!limitFor || !(await update(limitFor, limits))) return false;
 		toast.success(t('common.saved'));
 		return true;
 	}
@@ -150,6 +159,12 @@
 									{t(accessExpired(user) ? 'users.accessExpired' : 'users.accessUntil', { date: formatDate(user.access_until) })}
 								</Badge>
 							{/if}
+							{#if user.max_streams != null}
+								<Badge>{user.max_streams === 0 ? t('users.streamsNoneBadge') : t('users.streamsBadge', { count: user.max_streams })}</Badge>
+							{/if}
+							{#if user.list_rate_limit != null}
+								<Badge>{user.list_rate_limit === 0 ? t('users.limitNoneBadge') : t('users.limitBadge', { count: user.list_rate_limit })}</Badge>
+							{/if}
 						</p>
 						<p class="text-sm text-muted">{formatDateTime(user.created_at)}</p>
 					</div>
@@ -194,6 +209,17 @@
 					>
 						{#snippet icon()}<CalendarClock size={16} />{/snippet}
 						{t('users.access')}
+					</Button>
+					<Button
+						size="sm"
+						variant="ghost"
+						onclick={() => {
+							limitFor = user;
+							limitOpen = true;
+						}}
+					>
+						{#snippet icon()}<Gauge size={16} />{/snippet}
+						{t('users.limit')}
 					</Button>
 					{#if !me && user.role !== 'admin' && !user.disabled}
 						<Button size="sm" variant="ghost" onclick={() => impersonate(user)}>
@@ -240,3 +266,4 @@
 </Dialog>
 
 <UserAccessDialog bind:open={accessOpen} user={accessFor} onsave={setAccess} />
+<UserLimitsDialog bind:open={limitOpen} user={limitFor} onsave={setLimits} />

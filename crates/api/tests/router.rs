@@ -227,3 +227,95 @@ async fn media_keep_their_own_cors_once() {
         .unwrap_or_default();
     assert!(!methods.contains("DELETE"), "{methods}");
 }
+
+/// Texts are compressed only on request; media, downloads, ranges and live events never.
+#[tokio::test]
+async fn compresses_only_texts_on_request() {
+    use axum::Router;
+    use axum::routing::get;
+
+    let text = "{\"title\":\"Pohádka\"}".repeat(500);
+    let plain = text.clone();
+    let answer = move |status: StatusCode, headers: Vec<(header::HeaderName, &'static str)>| {
+        let body = text.clone();
+        get(move || async move {
+            let mut res = axum::http::Response::new(Body::from(body));
+            *res.status_mut() = status;
+            for (name, value) in headers {
+                res.headers_mut().insert(name, value.parse().unwrap());
+            }
+            res
+        })
+    };
+    let kind = |v| (header::CONTENT_TYPE, v);
+    let (ok, partial) = (StatusCode::OK, StatusCode::PARTIAL_CONTENT);
+    let router = Router::new()
+        .route("/json", answer(ok, vec![kind("application/json")]))
+        .route(
+            "/js",
+            answer(ok, vec![kind("text/javascript; charset=utf-8")]),
+        )
+        .route("/video", answer(ok, vec![kind("video/x-matroska")]))
+        .route("/events", answer(ok, vec![kind("text/event-stream")]))
+        .route(
+            "/hls",
+            answer(ok, vec![kind("application/vnd.apple.mpegurl")]),
+        )
+        .route("/subtitles", answer(ok, vec![kind("text/vtt")]))
+        .route("/image", answer(ok, vec![kind("image/webp")]))
+        .route("/range", answer(partial, vec![kind("application/json")]))
+        .route(
+            "/file",
+            answer(
+                ok,
+                vec![
+                    kind("application/json"),
+                    (header::CONTENT_DISPOSITION, "attachment; filename=a.json"),
+                ],
+            ),
+        );
+    let router = kinovna_api::compression::compress(router);
+    let call = async |path: &str, accept: Option<&str>| {
+        let mut req = Request::get(path);
+        if let Some(accept) = accept {
+            req = req.header(header::ACCEPT_ENCODING, accept);
+        }
+        let res = router
+            .clone()
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let encoding = res
+            .headers()
+            .get(header::CONTENT_ENCODING)
+            .map(|v| v.to_str().unwrap().to_owned());
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (encoding, bytes)
+    };
+    for (path, accept, expected) in [
+        ("/json", "gzip", "gzip"),
+        ("/json", "gzip, deflate, br", "br"),
+        ("/js", "gzip", "gzip"),
+    ] {
+        let (encoding, bytes) = call(path, Some(accept)).await;
+        assert_eq!(encoding.as_deref(), Some(expected), "{path}");
+        assert!(bytes.len() * 5 < plain.len(), "{path}: {}", bytes.len());
+    }
+    // a client that does not ask gets the same bytes as without compression
+    assert_eq!(call("/json", None).await, (None, plain.clone().into()));
+    for path in [
+        "/video",
+        "/events",
+        "/hls",
+        "/subtitles",
+        "/image",
+        "/range",
+        "/file",
+    ] {
+        let (encoding, bytes) = call(path, Some("gzip, br")).await;
+        assert_eq!(encoding, None, "{path}");
+        assert_eq!(bytes, plain, "{path}");
+    }
+}

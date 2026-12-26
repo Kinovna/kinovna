@@ -36,6 +36,8 @@ pub mod keys {
     pub const SIGNED_URL_TTL: &str = "playback.signed_url_ttl_hours";
     pub const RESUME_MIN_PERCENT: &str = "playback.resume_min_percent";
     pub const WATCHED_PERCENT: &str = "playback.watched_percent";
+    /// Videos an account may play at once; 0 = unlimited.
+    pub const MAX_STREAMS_PER_USER: &str = "playback.max_streams_per_user";
 
     pub const DEFAULT_PROFILES: &str = "devices.default_profiles";
 
@@ -43,6 +45,10 @@ pub mod keys {
     pub const HTTP_CONNECT_TIMEOUT: &str = "http_sources.connect_timeout_seconds";
     pub const HTTP_MAX_REDIRECTS: &str = "http_sources.max_redirects";
 
+    /// Days until a finished job is deleted.
+    pub const JOBS_KEEP_DAYS: &str = "jobs.keep_days";
+    /// Every title that no longer changes is refreshed once in this many days (1 = every night).
+    pub const METADATA_REFRESH_DAYS: &str = "metadata.refresh_days";
     pub const JOBS_PROBE: &str = "jobs.concurrency.probe";
     pub const JOBS_FFMPEG: &str = "jobs.concurrency.ffmpeg";
     pub const JOBS_METADATA: &str = "jobs.concurrency.metadata";
@@ -67,6 +73,11 @@ pub mod keys {
     pub const REGISTRATION_ROLE: &str = "auth.registration_role";
     /// Access (trial) of a self-registered account in days; 0 = unrestricted.
     pub const REGISTRATION_ACCESS_DAYS: &str = "auth.registration_access_days";
+
+    /// Library pages (`GET /items`) of one user per minute; 0 = unlimited.
+    pub const API_LISTS_PER_MINUTE: &str = "api.list_pages_per_minute";
+    /// API requests of one user per minute (without playback and images); 0 = unlimited.
+    pub const API_REQUESTS_PER_MINUTE: &str = "api.requests_per_minute";
 
     pub const LOG_LEVEL: &str = "logging.level";
 
@@ -384,6 +395,14 @@ fn core_defs() -> Vec<SettingDef> {
             json!(256),
         ),
         def(
+            k::MAX_STREAMS_PER_USER,
+            g::PLAYBACK,
+            "Videos at once per user",
+            "How many videos one account with all its profiles may play at the same time, on different devices. 0 = unlimited. A different limit for one user is set in Users.",
+            int(0, 100),
+            json!(3),
+        ),
+        def(
             k::RESUME_MIN_PERCENT,
             g::PLAYBACK,
             "Continue watching from (%)",
@@ -456,6 +475,22 @@ fn core_defs() -> Vec<SettingDef> {
             json!(5),
         ),
         def(
+            k::METADATA_REFRESH_DAYS,
+            g::METADATA,
+            "Refresh older titles once in (days)",
+            "New and airing titles are refreshed every night, the others are spread over this many nights. 1 = everything every night.",
+            int(1, 90),
+            json!(7),
+        ),
+        def(
+            k::JOBS_KEEP_DAYS,
+            g::JOBS,
+            "Keep finished jobs (days)",
+            "Records of finished background jobs older than this are deleted. Failed ones are kept for 90 days.",
+            int(1, 365),
+            json!(7),
+        ),
+        def(
             k::JOBS_PROBE,
             g::JOBS,
             "Analysis concurrency",
@@ -526,6 +561,22 @@ fn core_defs() -> Vec<SettingDef> {
             "Cron expression. Goes through Found files without scanning the disks: clear files (TMDB, then other metadata sources) are added to the library, the rest gets a suggestion. Empty = manual only.",
             SettingType::Cron,
             json!("0 0 6 * * *"),
+        ),
+        def(
+            k::API_LISTS_PER_MINUTE,
+            g::SECURITY,
+            "Library pages per user (per minute)",
+            "Apps that download the whole library over and over are slowed down to this rate, half of it passes at once. 0 = unlimited. A different limit for one user is set in Users.",
+            int(0, 6000),
+            json!(60),
+        ),
+        def(
+            k::API_REQUESTS_PER_MINUTE,
+            g::SECURITY,
+            "API requests per user (per minute)",
+            "All requests except playback, images, sign-in and uploads. Requests over the limit wait for their turn. 0 = unlimited.",
+            int(0, 60000),
+            json!(180),
         ),
         def(
             k::ACCESS_TOKEN_MINUTES,

@@ -16637,6 +16637,24 @@
               "null"
             ]
           },
+          "list_rate_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Library pages per minute, also for the account's profiles; `null` = the general limit, 0 = no\nrequest limits, unchanged when omitted.",
+            "minimum": 0
+          },
+          "max_streams": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Videos playing at once on the account with all its profiles; `null` = the general limit, 0 =\nunlimited, unchanged when omitted.",
+            "minimum": 0
+          },
           "password": {
             "type": [
               "string",
@@ -16825,6 +16843,24 @@
               "null"
             ],
             "description": "Selected language (`en`, `cs`, `sk`); `null` = the server's default language."
+          },
+          "list_rate_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Library pages per minute; `null` = the general limit, 0 = no request limits.",
+            "minimum": 0
+          },
+          "max_streams": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Videos playing at once (with all profiles); `null` = the general limit, 0 = unlimited.",
+            "minimum": 0
           },
           "owner_id": {
             "type": [

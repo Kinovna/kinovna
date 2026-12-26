@@ -104,6 +104,7 @@ impl FromRequestParts<AppState> for AuthUser {
         if let Some((_, name)) = roles::identity(state, claims.sub).await? {
             tracing::Span::current().record("user", name.as_ref());
         }
+        crate::services::rate_limit::wait_turn(state, parts, claims.sub).await?;
         Ok(user)
     }
 }

@@ -24,11 +24,15 @@ pub struct UserRow {
     pub approval_pending: bool,
     /// Access until (subscription expiry); `None` = no restriction. Profiles take the account value.
     pub access_until: Option<OffsetDateTime>,
+    /// Library pages per minute; `None` = the general limit, 0 = no limits.
+    pub list_rate_limit: Option<u16>,
+    /// Videos playing at once; `None` = the general limit, 0 = unlimited.
+    pub max_streams: Option<u16>,
     /// Interface and metadata language (`None` = the server default language).
     pub language: Option<String>,
 }
 
-const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, avatar_image, password_hash, role, created_at, disabled, approval_pending, access_until, language";
+const COLUMNS: &str = "id, owner_id, username, display_name, avatar_color, avatar_image, password_hash, role, created_at, disabled, approval_pending, access_until, list_rate_limit, max_streams, language";
 
 pub async fn count(db: impl MySqlExecutor<'_>) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT COUNT(*) FROM users")
@@ -193,6 +197,35 @@ pub async fn set_access_until(
     sqlx::query("UPDATE users SET access_until = ? WHERE id = ? OR owner_id = ?")
         .bind(until)
         .bind(id)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Exception from the general request limit (`None` = the general limit applies, 0 = no limits). Profiles
+/// follow their account.
+pub async fn set_list_rate_limit(
+    db: impl MySqlExecutor<'_>,
+    id: Uuid,
+    per_minute: Option<u16>,
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET list_rate_limit = ? WHERE id = ?")
+        .bind(per_minute)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Exception from the general limit of videos playing at once (`None` = the general limit, 0 = unlimited).
+pub async fn set_max_streams(
+    db: impl MySqlExecutor<'_>,
+    id: Uuid,
+    max: Option<u16>,
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET max_streams = ? WHERE id = ?")
+        .bind(max)
         .bind(id)
         .execute(db)
         .await?;

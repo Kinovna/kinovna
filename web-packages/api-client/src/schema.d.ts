@@ -5135,6 +5135,18 @@ export interface components {
              */
             access_until?: string | null;
             disabled?: boolean | null;
+            /**
+             * Format: int32
+             * @description Library pages per minute, also for the account's profiles; `null` = the general limit, 0 = no
+             *     request limits, unchanged when omitted.
+             */
+            list_rate_limit?: number | null;
+            /**
+             * Format: int32
+             * @description Videos playing at once on the account with all its profiles; `null` = the general limit, 0 =
+             *     unlimited, unchanged when omitted.
+             */
+            max_streams?: number | null;
             password?: string | null;
             /**
              * @description Role key.
@@ -5211,6 +5223,16 @@ export interface components {
             id: string;
             /** @description Selected language (`en`, `cs`, `sk`); `null` = the server's default language. */
             language?: string | null;
+            /**
+             * Format: int32
+             * @description Library pages per minute; `null` = the general limit, 0 = no request limits.
+             */
+            list_rate_limit?: number | null;
+            /**
+             * Format: int32
+             * @description Videos playing at once (with all profiles); `null` = the general limit, 0 = unlimited.
+             */
+            max_streams?: number | null;
             /**
              * Format: uuid
              * @description Account the profile belongs to (`null` = the account's main user).

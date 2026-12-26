@@ -34,7 +34,6 @@ pub const IDENTIFY_FOUND: &str = "identify_found";
 
 /// After how many consecutive failed checks an HTTP source is `unreachable` (specification 5.17).
 const UNREACHABLE_AFTER: i32 = 3;
-const DONE_JOBS_DAYS: i64 = 30;
 const FAILED_JOBS_DAYS: i64 = 90;
 const HISTORY_DAYS: i64 = 90;
 
@@ -417,7 +416,12 @@ async fn identify_found(state: &AppState, progress: &Progress<'_>) -> AppResult<
 }
 
 async fn refresh_metadata(state: &AppState, progress: &Progress<'_>) -> AppResult<Outcome> {
-    let ids = kinovna_db::items::refreshable(state.db()).await?;
+    let days = state
+        .settings()
+        .snapshot()
+        .int(keys::METADATA_REFRESH_DAYS)
+        .max(1);
+    let ids = kinovna_db::items::due_for_refresh(state.db(), days).await?;
     let mut queued = Vec::new();
     for item_id in ids {
         if let Some(job) = jobs::enqueue_refresh(state, item_id).await? {
@@ -580,9 +584,10 @@ async fn update_plugins(state: &AppState, progress: &Progress<'_>) -> AppResult<
 
 async fn cleanup(state: &AppState) -> AppResult<Outcome> {
     let now = OffsetDateTime::now_utc();
+    let keep_days = state.settings().snapshot().int(keys::JOBS_KEEP_DAYS).max(1);
     let jobs = db_jobs::delete_finished(
         state.db(),
-        now - time::Duration::days(DONE_JOBS_DAYS),
+        now - time::Duration::days(keep_days),
         now - time::Duration::days(FAILED_JOBS_DAYS),
     )
     .await?;

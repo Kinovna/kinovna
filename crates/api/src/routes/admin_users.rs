@@ -129,6 +129,16 @@ pub struct UpdateUser {
     #[serde(default, deserialize_with = "crate::dto::present_datetime")]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub access_until: Option<Option<OffsetDateTime>>,
+    /// Library pages per minute, also for the account's profiles; `null` = the general limit, 0 = no
+    /// request limits, unchanged when omitted.
+    #[serde(default, deserialize_with = "crate::dto::present")]
+    #[schema(value_type = Option<u16>)]
+    pub list_rate_limit: Option<Option<u16>>,
+    /// Videos playing at once on the account with all its profiles; `null` = the general limit, 0 =
+    /// unlimited, unchanged when omitted.
+    #[serde(default, deserialize_with = "crate::dto::present")]
+    #[schema(value_type = Option<u16>)]
+    pub max_streams: Option<Option<u16>>,
 }
 
 /// User edit. Changing the password or blocking signs them out of all devices; enabling a
@@ -182,6 +192,12 @@ pub async fn update_user(
     }
     if let Some(until) = req.access_until {
         users::set_access_until(&mut *tx, id, until).await?;
+    }
+    if let Some(limit) = req.list_rate_limit {
+        users::set_list_rate_limit(&mut *tx, id, limit).await?;
+    }
+    if let Some(max) = req.max_streams {
+        users::set_max_streams(&mut *tx, id, max).await?;
     }
     if hash.is_some() || req.disabled == Some(true) {
         devices::revoke_user_tokens(&mut *tx, id, now).await?;

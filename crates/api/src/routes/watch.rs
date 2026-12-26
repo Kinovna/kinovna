@@ -40,6 +40,8 @@ pub async fn progress(
     auth: AuthUser,
     Json(req): Json<ProgressReport>,
 ) -> AppResult<Json<UserDataDto>> {
+    let stopped = matches!(req.event, watch::ProgressEvent::Stop);
+    crate::services::stream_limit::report(&state, auth.user_id, auth.device_id, stopped).await?;
     Ok(Json(watch::report(&state, auth.user_id, &req).await?))
 }
 

@@ -107,13 +107,27 @@ pub async fn delete(db: impl MySqlExecutor<'_>, key: &str) -> sqlx::Result<bool>
     Ok(res.rows_affected() > 0)
 }
 
-/// Role key and username (`None` = the user does not exist).
+/// Role, name and limits of a user; a profile has the limits of its account.
+#[derive(Debug, Clone, FromRow)]
+pub struct UserRoleRow {
+    pub role: String,
+    pub username: String,
+    /// The account the profile belongs to (the main user = themselves).
+    pub account_id: Uuid,
+    pub list_rate_limit: Option<u16>,
+    pub max_streams: Option<u16>,
+}
+
+/// Role, name and limits of a user (`None` = does not exist).
 pub async fn of_user(
     db: impl MySqlExecutor<'_>,
     user_id: Uuid,
-) -> sqlx::Result<Option<(String, String)>> {
-    sqlx::query_as("SELECT role, username FROM users WHERE id = ?")
-        .bind(user_id)
-        .fetch_optional(db)
-        .await
+) -> sqlx::Result<Option<UserRoleRow>> {
+    sqlx::query_as(
+        "SELECT u.role, u.username, a.id AS account_id, a.list_rate_limit, a.max_streams
+         FROM users u JOIN users a ON a.id = COALESCE(u.owner_id, u.id) WHERE u.id = ?",
+    )
+    .bind(user_id)
+    .fetch_optional(db)
+    .await
 }

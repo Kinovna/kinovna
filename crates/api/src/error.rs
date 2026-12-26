@@ -58,6 +58,9 @@ pub enum AppError {
     Validation(Vec<FieldError>),
     #[error("service unavailable: {0}")]
     Unavailable(String),
+    /// The account already plays the most videos allowed at once (the text is for the viewer).
+    #[error("stream limit: {0}")]
+    StreamLimit(String),
     /// Temporarily full (e.g. max HLS sessions): `503` with `Retry-After`.
     #[error("busy: {detail}")]
     Busy {
@@ -102,7 +105,9 @@ impl AppError {
                     .collect::<Vec<_>>()
                     .join(", "),
             ),
-            Self::BadRequest(m) | Self::Conflict(m) | Self::Gone(m) => ExtError::Invalid(m),
+            Self::BadRequest(m) | Self::Conflict(m) | Self::Gone(m) | Self::StreamLimit(m) => {
+                ExtError::Invalid(m)
+            }
             Self::Unavailable(m) => ExtError::Unavailable(m),
             Self::Busy { detail, .. } => ExtError::Unavailable(detail),
             Self::TooManyRequests { .. } => ExtError::Unavailable("too many requests".into()),
@@ -156,6 +161,7 @@ impl AppError {
                 vec![],
             ),
             Self::Conflict(d) => (StatusCode::CONFLICT, "conflict", Some(d), vec![]),
+            Self::StreamLimit(d) => (StatusCode::CONFLICT, "stream_limit", Some(d), vec![]),
             Self::Gone(d) => (StatusCode::GONE, "gone", Some(d), vec![]),
             Self::Validation(errors) => (
                 StatusCode::UNPROCESSABLE_ENTITY,

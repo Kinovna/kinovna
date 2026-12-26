@@ -100,6 +100,10 @@ pub struct UserDto {
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(value_type = Option<String>, format = DateTime)]
     pub access_until: Option<OffsetDateTime>,
+    /// Library pages per minute; `null` = the general limit, 0 = no request limits.
+    pub list_rate_limit: Option<u16>,
+    /// Videos playing at once (with all profiles); `null` = the general limit, 0 = unlimited.
+    pub max_streams: Option<u16>,
 }
 
 /// Distinguishes a missing field (`None`) from `null` (`Some(None)`) in partial updates.
@@ -144,6 +148,8 @@ impl From<UserRow> for UserDto {
             display_name: u.display_name.clone().unwrap_or_else(|| u.username.clone()),
             owner_id: u.owner_id,
             avatar_color: u.avatar_color,
+            list_rate_limit: u.list_rate_limit,
+            max_streams: u.max_streams,
             avatar_url: u.avatar_image.as_deref().map(crate::services::avatars::url),
             id: u.id,
             role: u.role,

@@ -31,8 +31,25 @@ pub struct RoleRights {
 /// Role permissions by role key.
 type RoleSets = Arc<HashMap<String, RoleRights>>;
 
-/// Role, username and when they were loaded.
-type CachedUser = (Arc<str>, Arc<str>, Instant);
+/// Role, username, limits and when they were loaded.
+#[derive(Clone)]
+struct CachedUser {
+    role: Arc<str>,
+    name: Arc<str>,
+    limits: UserLimits,
+    at: Instant,
+}
+
+/// The user's own limits (`None` = the general one from the settings, 0 = unlimited), set on the account.
+#[derive(Debug, Clone, Copy)]
+pub struct UserLimits {
+    /// The account the profile belongs to (the main user = themselves).
+    pub account_id: Uuid,
+    /// Library pages per minute; 0 = no request limits at all.
+    pub list_rate: Option<u32>,
+    /// Videos playing at once.
+    pub max_streams: Option<u32>,
+}
 
 /// Role permissions and user roles in memory.
 #[derive(Default)]
@@ -94,26 +111,49 @@ fn visibility(r: &RoleRow) -> Visibility {
 
 /// Role and username (from the cache, otherwise from the database).
 pub async fn identity(state: &AppState, user_id: Uuid) -> AppResult<Option<(Arc<str>, Arc<str>)>> {
+    Ok(cached_user(state, user_id).await?.map(|u| (u.role, u.name)))
+}
+
+/// The user's own limits.
+pub async fn limits(state: &AppState, user_id: Uuid) -> AppResult<UserLimits> {
+    Ok(cached_user(state, user_id)
+        .await?
+        .ok_or(AppError::NotFound)?
+        .limits)
+}
+
+async fn cached_user(state: &AppState, user_id: Uuid) -> AppResult<Option<CachedUser>> {
     let cached = state
         .roles()
         .users
         .lock()
         .expect("role cache")
         .get(&user_id)
-        .filter(|(_, _, at)| at.elapsed() < USER_TTL)
-        .map(|(role, name, _)| (Arc::clone(role), Arc::clone(name)));
+        .filter(|u| u.at.elapsed() < USER_TTL)
+        .cloned();
     if cached.is_some() {
         return Ok(cached);
     }
-    let Some((role, name)) = db::of_user(state.db(), user_id).await? else {
+    let Some(row) = db::of_user(state.db(), user_id).await? else {
         return Ok(None);
     };
-    let (role, name): (Arc<str>, Arc<str>) = (role.into(), name.into());
-    state.roles().users.lock().expect("role cache").insert(
-        user_id,
-        (Arc::clone(&role), Arc::clone(&name), Instant::now()),
-    );
-    Ok(Some((role, name)))
+    let user = CachedUser {
+        role: row.role.into(),
+        name: row.username.into(),
+        limits: UserLimits {
+            account_id: row.account_id,
+            list_rate: row.list_rate_limit.map(u32::from),
+            max_streams: row.max_streams.map(u32::from),
+        },
+        at: Instant::now(),
+    };
+    state
+        .roles()
+        .users
+        .lock()
+        .expect("role cache")
+        .insert(user_id, user.clone());
+    Ok(Some(user))
 }
 
 /// Role and permissions of a user (`None` = the user does not exist).

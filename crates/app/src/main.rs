@@ -132,7 +132,7 @@ async fn main() -> anyhow::Result<()> {
     let hls_state = state.clone();
     let internal = kinovna_api::internal_router(state.clone());
     // API + web UI (SPA fallback)
-    let app = kinovna_api::router(state).fallback(web::serve);
+    let app = kinovna_api::compression::compress(kinovna_api::router(state).fallback(web::serve));
 
     let internal_listener = TcpListener::bind(config.internal_bind)
         .await

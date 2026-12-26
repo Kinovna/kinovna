@@ -1,6 +1,7 @@
 //! HTTP API: handlers, DTOs, OpenAPI and core services (settings, secrets, events).
 
 pub mod auth;
+pub mod compression;
 pub mod dto;
 pub mod error;
 pub mod http_range;
@@ -395,7 +396,8 @@ pub fn router(state: AppState) -> Router {
                         method = %req.method(),
                         path = %req.uri().path(),
                         request_id,
-                        user = tracing::field::Empty
+                        user = tracing::field::Empty,
+                        waited_ms = tracing::field::Empty
                     )
                 })
                 .on_response(|res: &Response, latency: Duration, _span: &tracing::Span| {

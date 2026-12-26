@@ -250,6 +250,9 @@ pub async fn plan(
     crate::services::access::require(&state, &user)?;
     // profile parental lock: a locked title only after unlocking with the PIN
     crate::services::profiles::require_unlocked(&state, auth.user_id, item.id).await?;
+    // videos playing at once: counted on the device that will report the progress (a phone also for the
+    // Chromecast it controls)
+    crate::services::stream_limit::start(&state, auth.user_id, auth.device_id).await?;
     let device = accessible_device(&state, &auth, req.device_id.unwrap_or(auth.device_id)).await?;
     let profile = match req.capabilities {
         Some(profile) => {

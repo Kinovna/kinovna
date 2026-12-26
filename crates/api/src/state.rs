@@ -78,6 +78,8 @@ struct Inner {
     watchers: Watchers,
     plugins: Plugins,
     roles: crate::services::roles::RoleCache,
+    rate_limits: crate::services::rate_limit::RateLimits,
+    active_streams: crate::services::stream_limit::ActiveStreams,
     uploads: crate::services::uploads::Uploads,
     client_releases: crate::services::client_releases::ClientReleases,
 }
@@ -106,6 +108,8 @@ impl AppState {
                 watchers: Watchers::default(),
                 plugins: Plugins::default(),
                 roles: Default::default(),
+                rate_limits: Default::default(),
+                active_streams: Default::default(),
                 uploads: Default::default(),
                 client_releases: Default::default(),
                 parts,
@@ -188,6 +192,14 @@ impl AppState {
 
     pub fn roles(&self) -> &crate::services::roles::RoleCache {
         &self.inner.roles
+    }
+
+    pub fn rate_limits(&self) -> &crate::services::rate_limit::RateLimits {
+        &self.inner.rate_limits
+    }
+
+    pub fn active_streams(&self) -> &crate::services::stream_limit::ActiveStreams {
+        &self.inner.active_streams
     }
 
     pub fn watchers(&self) -> &Watchers {

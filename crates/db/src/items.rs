@@ -358,6 +358,33 @@ pub async fn refreshable(db: impl MySqlExecutor<'_>) -> sqlx::Result<Vec<Uuid>> 
     .await
 }
 
+/// Titles whose metadata the nightly refresh updates: every night those that still change (this and the last
+/// year, added in the last month, series with an episode aired in the last 60 days or announced), of the
+/// others one part in `days`, so each comes up once in that many nights. A title missed on its night
+/// (server off, an error) is taken on the next one.
+pub async fn due_for_refresh(db: impl MySqlExecutor<'_>, days: i64) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(
+        "SELECT i.id FROM media_items i
+         LEFT JOIN (SELECT DISTINCT s.parent_id AS id FROM media_items e
+                    JOIN media_items s ON s.id = e.parent_id AND s.kind = 'season'
+                    WHERE e.kind = 'episode' AND e.air_date > UTC_DATE() - INTERVAL 60 DAY) airing
+           ON airing.id = i.id
+         WHERE i.kind IN ('movie', 'series')
+           AND (i.tmdb_id IS NOT NULL OR i.imdb_id IS NOT NULL OR i.metadata_source IS NOT NULL)
+           AND (i.year IS NULL OR i.year >= YEAR(UTC_DATE()) - 1
+             OR i.created_at > UTC_TIMESTAMP() - INTERVAL 30 DAY
+             OR airing.id IS NOT NULL
+             OR CRC32(HEX(i.id)) % ? = TO_DAYS(UTC_DATE()) % ?
+             OR (NOT i.metadata_locked AND i.updated_at < UTC_TIMESTAMP() - INTERVAL ? + 1 DAY))
+         ORDER BY i.updated_at",
+    )
+    .bind(days)
+    .bind(days)
+    .bind(days)
+    .fetch_all(db)
+    .await
+}
+
 pub async fn set_locked(
     db: impl MySqlExecutor<'_>,
     id: Uuid,
