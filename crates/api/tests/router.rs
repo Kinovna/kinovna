@@ -274,6 +274,15 @@ async fn compresses_only_texts_on_request() {
                 ],
             ),
         );
+    let router = router.route(
+        "/small",
+        get(|| async {
+            (
+                [(header::CONTENT_TYPE, "application/json")],
+                "{\"status\":\"ok\"}",
+            )
+        }),
+    );
     let router = kinovna_api::compression::compress(router);
     let call = async |path: &str, accept: Option<&str>| {
         let mut req = Request::get(path);
@@ -303,6 +312,9 @@ async fn compresses_only_texts_on_request() {
         assert_eq!(encoding.as_deref(), Some(expected), "{path}");
         assert!(bytes.len() * 5 < plain.len(), "{path}: {}", bytes.len());
     }
+    // a short answer would only grow
+    let (encoding, bytes) = call("/small", Some("gzip, br")).await;
+    assert_eq!((encoding, bytes.len()), (None, 15));
     // a client that does not ask gets the same bytes as without compression
     assert_eq!(call("/json", None).await, (None, plain.clone().into()));
     for path in [

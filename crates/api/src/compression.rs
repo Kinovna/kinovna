@@ -5,6 +5,7 @@ use axum::Router;
 use axum::http::{Extensions, HeaderMap, StatusCode, Version, header};
 use tower_http::CompressionLevel;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{Predicate, SizeAbove};
 
 /// Smaller answers are not worth it (they fit into one packet).
 const MIN_BYTES: u64 = 1024;
@@ -15,7 +16,7 @@ pub fn compress(router: Router) -> Router {
         CompressionLayer::new()
             // every answer is compressed again: a fast level, not the smallest result
             .quality(CompressionLevel::Precise(4))
-            .compress_when(compressible),
+            .compress_when(SizeAbove::new(MIN_BYTES).and(compressible)),
     )
 }
 
@@ -34,12 +35,6 @@ fn compressible(
         return false;
     }
     let text = |name| headers.get(name).and_then(|v| v.to_str().ok());
-    if text(header::CONTENT_LENGTH)
-        .and_then(|v| v.parse::<u64>().ok())
-        .is_some_and(|len| len < MIN_BYTES)
-    {
-        return false;
-    }
     let mime = text(header::CONTENT_TYPE)
         .and_then(|v| v.split(';').next())
         .unwrap_or_default()
