@@ -440,15 +440,13 @@ pub async fn user_data(
         .iter()
         .map(|s| (s.media_item_id, from_state(s)))
         .collect();
-    let counts: HashMap<Uuid, i64> =
-        db_playback::unwatched_counts(state.db(), user_id, &containers)
-            .await?
-            .into_iter()
-            .collect();
-    let started: HashSet<Uuid> = db_playback::started_containers(state.db(), user_id, &containers)
-        .await?
-        .into_iter()
-        .collect();
+    // both go through all episodes of the page's series: side by side
+    let (counts, started) = tokio::try_join!(
+        db_playback::unwatched_counts(state.db(), user_id, &containers),
+        db_playback::started_containers(state.db(), user_id, &containers),
+    )?;
+    let counts: HashMap<Uuid, i64> = counts.into_iter().collect();
+    let started: HashSet<Uuid> = started.into_iter().collect();
     for id in containers {
         let unwatched = counts.get(&id).copied().unwrap_or(0);
         out.insert(

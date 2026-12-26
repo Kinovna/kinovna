@@ -447,8 +447,13 @@ pub async fn genres(
 
 /// Listing of movies and series (without seasons and episodes unless `kind` says otherwise).
 pub async fn list(db: impl MySqlExecutor<'_>, f: &ListFilter) -> sqlx::Result<Vec<ItemRow>> {
-    let mut q = QueryBuilder::new(SELECT);
-    q.push(" WHERE 1 = 1");
+    // First only the IDs of the page: the sort goes over the whole library and `idx_media_items_listing`
+    // has all its keys, so the wide rows are read just for the page itself.
+    let mut q = QueryBuilder::new(concat!(
+        "SELECT ",
+        item_columns!(),
+        " FROM (SELECT i.id FROM media_items i WHERE 1 = 1"
+    ));
     match &f.kind {
         Some(kind) => {
             q.push(" AND i.kind = ").push_bind(kind.clone());
@@ -562,7 +567,7 @@ pub async fn list(db: impl MySqlExecutor<'_>, f: &ListFilter) -> sqlx::Result<Ve
         .descending
         .unwrap_or(matches!(sort, "year" | "added" | "rating"));
     let dir = if descending { "DESC" } else { "ASC" };
-    q.push(match sort {
+    let order = match sort {
         "year" => format!(" ORDER BY i.year IS NULL, i.year {dir}, i.sort_title, i.id"),
         // when a file was last added to the title (for a series an episode), otherwise the title creation
         "added" => {
@@ -570,11 +575,14 @@ pub async fn list(db: impl MySqlExecutor<'_>, f: &ListFilter) -> sqlx::Result<Ve
         }
         "rating" => format!(" ORDER BY i.rating IS NULL, i.rating {dir}, i.sort_title, i.id"),
         _ => format!(" ORDER BY i.sort_title {dir}, i.year, i.id"),
-    });
-    q.push(" LIMIT ")
+    };
+    q.push(&order)
+        .push(" LIMIT ")
         .push_bind(f.limit)
         .push(" OFFSET ")
-        .push_bind(f.offset);
+        .push_bind(f.offset)
+        .push(") page JOIN media_items i ON i.id = page.id")
+        .push(&order);
     q.build_query_as().fetch_all(db).await
 }
 
