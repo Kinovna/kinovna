@@ -426,12 +426,6 @@ impl Versions {
         self.external.get(&file_id).map_or(&[], Vec::as_slice)
     }
 
-    pub fn of_item(&self, item_id: Uuid) -> impl Iterator<Item = &FileRow> {
-        self.files
-            .iter()
-            .filter(move |f| f.media_item_id == item_id)
-    }
-
     pub fn version(&self, f: &FileRow, admin: bool) -> VersionDto {
         VersionDto {
             id: f.id,
@@ -589,7 +583,8 @@ pub async fn summaries(
     i18n::localize(state, &mut rows, &lang).await?;
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
     let images = items::primary_images(state.db(), &ids).await?;
-    let versions = Versions::load(state, &ids).await?;
+    // cards need only the files; tracks are loaded for the detail
+    let versions = db_files::files_of_items(state.db(), &ids).await?;
     let mut user_data = watch::user_data(state, user_id, &rows).await?;
     let series = series_of(state, &rows, &lang).await?;
     let locked = profiles::locked(state, user_id, &ids).await?;
@@ -598,7 +593,10 @@ pub async fn summaries(
         .map(|r| {
             let item_images: Vec<&ImageRow> =
                 images.iter().filter(|i| i.media_item_id == r.id).collect();
-            let files: Vec<&FileRow> = versions.of_item(r.id).collect();
+            let files: Vec<&FileRow> = versions
+                .iter()
+                .filter(|f| f.media_item_id == r.id)
+                .collect();
             ItemSummaryDto {
                 user_data: user_data.remove(&r.id),
                 series_id: series.get(&r.id).map(|s| s.id),
