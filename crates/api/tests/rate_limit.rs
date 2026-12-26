@@ -2,10 +2,15 @@
 
 mod common;
 
-use axum::http::{Method, StatusCode};
+use std::net::SocketAddr;
+
+use axum::body::Body;
+use axum::extract::ConnectInfo;
+use axum::http::{Method, Request, StatusCode};
 use common::{TestApp, token};
 use serde_json::{Value, json};
 use sqlx::MySqlPool;
+use tower::ServiceExt;
 
 /// Statuses of `n` library pages requested one after another.
 async fn pages(app: &TestApp, token: &str, n: usize) -> Vec<StatusCode> {
@@ -48,6 +53,26 @@ async fn library_pages_are_limited_per_user(pool: MySqlPool) {
     let me = app.get("/api/v1/me", Some(&walker)).await;
     assert_eq!(me.status, ok, "{}", me.raw);
     assert_eq!(pages(&app, &admin, 3).await, vec![ok; 3]);
+
+    // a plugin on the server (Jellyfin API) reads the whole library for its clients: not limited, unlike a
+    // client behind a proxy on the same machine
+    let from = async |peer: &str, forwarded: bool| {
+        let mut req =
+            Request::get("/api/v1/items").header("authorization", format!("Bearer {walker}"));
+        if forwarded {
+            req = req.header("x-forwarded-for", "203.0.113.7");
+        }
+        let mut req = req.body(Body::empty()).unwrap();
+        let peer: SocketAddr = peer.parse().unwrap();
+        req.extensions_mut().insert(ConnectInfo(peer));
+        app.router.clone().oneshot(req).await.unwrap().status()
+    };
+    for _ in 0..100 {
+        assert_eq!(from("127.0.0.1:50000", false).await, ok);
+    }
+    assert_eq!(from("[::ffff:127.0.0.1]:50000", false).await, ok);
+    assert_eq!(from("127.0.0.1:50000", true).await, limited);
+    assert_eq!(from("192.168.1.20:50000", false).await, limited);
 
     // 0 = no limit; another edit of the user keeps the exception
     set_limit(&app, &admin, &id, json!(0)).await;

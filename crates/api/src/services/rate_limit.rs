@@ -6,9 +6,11 @@
 //! once) it is rejected with `Retry-After`.
 
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use axum::extract::ConnectInfo;
 use axum::http::Method;
 use axum::http::request::Parts;
 use kinovna_domain::settings::keys;
@@ -74,6 +76,20 @@ fn buckets(method: &Method, path: &str) -> &'static [Bucket] {
     }
 }
 
+/// A program on this machine calls the API directly: a plugin on behalf of its clients (the Jellyfin API reads
+/// the whole library for one screen of a Jellyfin app). Requests through a reverse proxy on the same machine
+/// are from outside; the proxy says so in the header.
+fn from_this_machine(parts: &Parts) -> bool {
+    let local = parts
+        .extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .is_some_and(|ConnectInfo(peer)| peer.ip().to_canonical().is_loopback());
+    local
+        && !["x-forwarded-for", "forwarded", "x-real-ip"]
+            .iter()
+            .any(|name| parts.headers.contains_key(*name))
+}
+
 /// The request was already counted (a handler may ask for the user more than once).
 #[derive(Clone, Copy)]
 struct Counted;
@@ -84,7 +100,7 @@ pub async fn wait_turn(state: &AppState, parts: &mut Parts, user_id: Uuid) -> Ap
         return Ok(());
     }
     let buckets = buckets(&parts.method, parts.uri.path());
-    if buckets.is_empty() {
+    if buckets.is_empty() || from_this_machine(parts) {
         return Ok(());
     }
     let own = roles::limits(state, user_id).await?.list_rate;
